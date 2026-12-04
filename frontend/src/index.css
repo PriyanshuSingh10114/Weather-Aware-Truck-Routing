@@ -3,15 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --hc-navy: #101c2c;
-  --hc-navy-soft: #18283e;
+  --hc-ink: #0f172a;
+  --hc-slate: #475569;
+  --hc-muted: #64748b;
   --hc-teal: #0d9488;
   --hc-teal-hover: #0f766e;
   --hc-teal-soft: #f0fdfa;
   --hc-canvas: #f8fafc;
   --hc-surface: #ffffff;
-  --hc-text-primary: #0f172a;
-  --hc-text-secondary: #64748b;
   --hc-border: #e2e8f0;
   --hc-border-strong: #cbd5e1;
 
@@ -21,10 +20,6 @@
   --hc-risk-severe: #dc2626;
   --hc-risk-no-travel: #7f1d1d;
   --hc-risk-unknown: #64748b;
-
-  --hc-radius-sm: 0.375rem;
-  --hc-radius-md: 0.5rem;
-  --hc-radius-lg: 0.75rem;
 }
 
 @layer base {
@@ -33,9 +28,9 @@
   #root {
     height: 100%;
     background-color: var(--hc-canvas);
-    color: var(--hc-text-primary);
-    font-family: Inter, Geist, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    color: var(--hc-ink);
+    font-family: 'Manrope', 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
   }
 }
 
@@ -43,38 +38,70 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom Range Slider */
+/* Subtle refined scrollbars */
+.hc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.hc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.hc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hc-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.hc-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+/* Custom Timeline Range Slider */
 input[type='range'].hc-slider {
   -webkit-appearance: none;
   appearance: none;
   display: block;
   width: 100%;
-  background: transparent;
+  height: 8px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  cursor: pointer;
+}
+
+input[type='range'].hc-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 input[type='range'].hc-slider::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 8px;
   border-radius: 9999px;
-  background: #e2e8f0;
+  background: transparent;
 }
 
 input[type='range'].hc-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  height: 16px;
-  width: 16px;
+  height: 18px;
+  width: 18px;
   border-radius: 9999px;
   background: #0d9488;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(16, 28, 44, 0.3);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
   margin-top: -5px;
   cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 input[type='range'].hc-slider:hover:not(:disabled)::-webkit-slider-thumb {
   background: #0f766e;
-  transform: scale(1.1);
+  transform: scale(1.08);
 }
 
 input[type='range'].hc-slider:focus-visible {
@@ -82,22 +109,22 @@ input[type='range'].hc-slider:focus-visible {
 }
 
 input[type='range'].hc-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.3);
+  box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.25);
 }
 
 input[type='range'].hc-slider::-moz-range-track {
-  height: 6px;
+  height: 8px;
   border-radius: 9999px;
-  background: #e2e8f0;
+  background: transparent;
 }
 
 input[type='range'].hc-slider::-moz-range-thumb {
-  height: 16px;
-  width: 16px;
+  height: 18px;
+  width: 18px;
   border-radius: 9999px;
   background: #0d9488;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(16, 28, 44, 0.3);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
   cursor: pointer;
 }
 
@@ -107,20 +134,23 @@ input[type='range'].hc-slider::-moz-range-thumb {
 }
 
 .maplibregl-popup-content {
-  border-radius: 0.625rem;
-  padding: 12px 14px;
-  box-shadow: 0 12px 28px -6px rgba(16, 28, 44, 0.22), 0 4px 10px -2px rgba(16, 28, 44, 0.08);
+  border-radius: 0.75rem;
+  padding: 0;
+  box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.2), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
   border: 1px solid #e2e8f0;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Manrope', 'Geist', system-ui, sans-serif;
   overflow: hidden;
 }
 
 .maplibregl-popup-close-button {
   color: #64748b;
   font-size: 16px;
-  padding: 4px 8px;
-  right: 2px;
-  top: 2px;
+  line-height: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  right: 8px;
+  top: 8px;
 }
 
 .maplibregl-popup-close-button:hover {

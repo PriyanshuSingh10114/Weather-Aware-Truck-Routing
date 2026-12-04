@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { searchGeocode } from '../../services/api';
@@ -75,12 +75,12 @@ export function AddressAutocomplete({
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="mb-1 flex items-center justify-between">
-        <label htmlFor={id} className="text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-[13px] font-medium text-slate-700">
           {label}
         </label>
         {selected && (
-          <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+          <span className="font-mono text-[11px] text-slate-400 tabular-nums">
             {selected.latitude.toFixed(2)}, {selected.longitude.toFixed(2)}
           </span>
         )}
@@ -89,10 +89,10 @@ export function AddressAutocomplete({
       <div className="relative">
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 rounded-full ${
+          className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 rounded-full ${
             variant === 'origin'
-              ? 'h-2.5 w-2.5 border-2 border-[#101C2C] bg-white'
-              : 'h-2.5 w-2.5 bg-[#0D9488] ring-2 ring-[#0D9488]/20'
+              ? 'h-2.5 w-2.5 border-2 border-slate-900 bg-white'
+              : 'h-2.5 w-2.5 bg-[#0D9488] ring-[3px] ring-[#0D9488]/15'
           }`}
         />
         <input
@@ -128,23 +128,23 @@ export function AddressAutocomplete({
               setIsOpen(false);
             }
           }}
-          className={`h-9 w-full rounded-lg border bg-white pl-8 pr-8 text-[13px] text-[#0F172A] placeholder-slate-400 transition focus:outline-none focus:ring-2 ${
+          className={`h-10 w-full rounded-lg border bg-white pl-9 pr-9 text-[13px] text-slate-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 ${
             error
-              ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
-              : 'border-[#E2E8F0] hover:border-[#CBD5E1] focus:border-[#0D9488] focus:ring-[#0D9488]/20'
+              ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+              : 'border-slate-200 hover:border-slate-300 focus:border-[#0D9488] focus:ring-[#0D9488]/15'
           }`}
         />
 
-        <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center">
+        <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center">
           {isFetching ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0D9488]" aria-label="Searching" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#0D9488]" aria-label="Searching" />
           ) : (
             inputValue && (
               <button
                 type="button"
                 onClick={handleClear}
                 aria-label={`Clear ${label}`}
-                className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -156,19 +156,19 @@ export function AddressAutocomplete({
       {isOpen && shouldFetch && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 z-40 mt-1 max-h-56 overflow-y-auto rounded-lg border border-[#E2E8F0] bg-white py-1 shadow-float"
+          className="hc-scroll absolute left-0 right-0 z-40 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-float"
         >
           {fetchError ? (
             <div className="px-3 py-2.5 text-xs text-red-700">
               {(fetchError as Error).message || 'Unable to reach location search.'}
             </div>
           ) : isFetching && results.length === 0 ? (
-            <div className="space-y-1.5 px-3 py-2">
+            <div className="space-y-2 px-3 py-2.5">
               <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-100" />
               <div className="h-3.5 w-1/2 animate-pulse rounded bg-slate-100" />
             </div>
           ) : results.length === 0 ? (
-            <div className="px-3 py-2.5 text-xs text-[#64748B]">
+            <div className="px-3 py-2.5 text-xs text-slate-500">
               No matches found. Try adding state or postal code.
             </div>
           ) : (
@@ -182,15 +182,23 @@ export function AddressAutocomplete({
                   e.preventDefault();
                   handleSelect(item);
                 }}
-                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition ${
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
                   idx === activeIndex
-                    ? 'bg-[#F0FDFA] text-[#101C2C]'
+                    ? 'bg-[#F0FDFA] text-slate-950'
                     : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <span className="truncate font-medium">{item.label}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <MapPin
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      idx === activeIndex ? 'text-[#0D9488]' : 'text-slate-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate font-medium">{item.label}</span>
+                </span>
                 {item.timezone && (
-                  <span className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-[#64748B]">
+                  <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
                     {item.utc_offset || item.timezone}
                   </span>
                 )}
@@ -200,7 +208,7 @@ export function AddressAutocomplete({
         </div>
       )}
 
-      {error && <p className="mt-1 text-[11px] font-medium text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-xs font-medium text-red-600">{error}</p>}
     </div>
   );
 }

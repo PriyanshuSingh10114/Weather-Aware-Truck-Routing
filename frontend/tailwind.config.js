@@ -5,8 +5,9 @@ export default {
     extend: {
       colors: {
         hc: {
-          navy: '#101C2C',
-          'navy-soft': '#18283E',
+          ink: '#0F172A',
+          slate: '#475569',
+          muted: '#64748B',
           teal: '#0D9488',
           'teal-hover': '#0F766E',
           'teal-soft': '#F0FDFA',
@@ -14,12 +15,11 @@ export default {
           surface: '#FFFFFF',
           border: '#E2E8F0',
           'border-strong': '#CBD5E1',
-          muted: '#64748B',
         },
       },
       fontFamily: {
         sans: [
-          'Inter',
+          'Manrope',
           'Geist',
           'system-ui',
           '-apple-system',
@@ -29,8 +29,9 @@ export default {
         ],
       },
       boxShadow: {
-        panel: '0 1px 2px 0 rgba(16, 28, 44, 0.05)',
-        float: '0 8px 24px -4px rgba(16, 28, 44, 0.12), 0 2px 6px -1px rgba(16, 28, 44, 0.06)',
+        panel: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+        card: '0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.04)',
+        float: '0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.05)',
       },
     },
   },

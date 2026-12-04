@@ -1,5 +1,5 @@
-import { ArrowRight, Clock, Edit3, Loader2, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { ArrowRight, ArrowUpDown, Clock, Edit3, Loader2 } from 'lucide-react';
+import { useMemo } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { EXAMPLE_TRIP } from '../../constants/risk';
@@ -134,7 +134,6 @@ interface TripPlanningFormProps {
   isSubmitting: boolean;
   isCollapsed?: boolean;
   onExpand?: () => void;
-  exampleAutoRunCount?: number;
 }
 
 export function TripPlanningForm({
@@ -142,7 +141,6 @@ export function TripPlanningForm({
   isSubmitting,
   isCollapsed = false,
   onExpand,
-  exampleAutoRunCount = 0,
 }: TripPlanningFormProps) {
   const browserTz = useMemo(() => getBrowserTimezone(), []);
   const defaultDt = useMemo(() => getDefaultDepartureDateTime(browserTz), [browserTz]);
@@ -152,9 +150,10 @@ export function TripPlanningForm({
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isValid },
   } = useForm<TripFormValues>({
     resolver: tripFormResolver,
+    mode: 'onChange',
     defaultValues: {
       origin: null,
       destination: null,
@@ -169,16 +168,16 @@ export function TripPlanningForm({
   const destination = watch('destination');
   const loadWeight = watch('loadWeightLb');
   const checkpointInterval = watch('checkpointIntervalMiles');
-  const inferredTimezone = origin?.timezone || browserTz;
+  const knownOriginTimezone = origin?.timezone || null;
 
-  const tzOffsetLabel = useMemo(
-    () => (origin?.utc_offset ? `UTC${origin.utc_offset}` : formatUtcOffsetLabel(inferredTimezone)),
-    [origin?.utc_offset, inferredTimezone]
-  );
+  const tzOffsetLabel = useMemo(() => {
+    if (!knownOriginTimezone) return '';
+    return origin?.utc_offset
+      ? `UTC${origin.utc_offset}`
+      : formatUtcOffsetLabel(knownOriginTimezone);
+  }, [origin?.utc_offset, knownOriginTimezone]);
 
-  const lastAutoRunRef = useRef(0);
-
-  const applyExampleValues = () => {
+  const handleLoadExample = () => {
     const exampleTz = EXAMPLE_TRIP.origin.timezone || browserTz;
     const nextDt = getDefaultDepartureDateTime(exampleTz);
     setValue('origin', EXAMPLE_TRIP.origin, { shouldValidate: true });
@@ -189,40 +188,15 @@ export function TripPlanningForm({
     setValue('checkpointIntervalMiles', EXAMPLE_TRIP.checkpointIntervalMiles, {
       shouldValidate: true,
     });
-    return { nextDt, exampleTz };
   };
 
-  const handleLoadExample = () => {
-    applyExampleValues();
+  const handleSwapLocations = () => {
+    if (!origin && !destination) return;
+    const prevOrigin = origin;
+    const prevDest = destination;
+    setValue('origin', prevDest, { shouldValidate: true });
+    setValue('destination', prevOrigin, { shouldValidate: true });
   };
-
-  useEffect(() => {
-    if (exampleAutoRunCount > lastAutoRunRef.current) {
-      lastAutoRunRef.current = exampleAutoRunCount;
-      const { nextDt, exampleTz } = applyExampleValues();
-      onSubmitTrip(
-        {
-          origin: {
-            label: EXAMPLE_TRIP.origin.label,
-            latitude: EXAMPLE_TRIP.origin.latitude,
-            longitude: EXAMPLE_TRIP.origin.longitude,
-            timezone: exampleTz,
-          },
-          destination: {
-            label: EXAMPLE_TRIP.destination.label,
-            latitude: EXAMPLE_TRIP.destination.latitude,
-            longitude: EXAMPLE_TRIP.destination.longitude,
-            timezone: EXAMPLE_TRIP.destination.timezone,
-          },
-          departure_at: buildIsoWithTimezone(nextDt.date, nextDt.time, exampleTz),
-          load_weight_lb: EXAMPLE_TRIP.loadWeightLb,
-          checkpoint_interval_miles: EXAMPLE_TRIP.checkpointIntervalMiles,
-        },
-        exampleTz
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exampleAutoRunCount]);
 
   const onValidSubmit = (values: TripFormValues) => {
     if (!values.origin || !values.destination) return;
@@ -253,26 +227,26 @@ export function TripPlanningForm({
 
   if (isCollapsed && origin && destination && onExpand) {
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <div className="flex items-start justify-between gap-2">
+      <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#101C2C]">
+            <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-950">
               <span className="truncate">{origin.city || origin.label}</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#0D9488]" aria-hidden="true" />
               <span className="truncate">{destination.city || destination.label}</span>
             </div>
-            <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+            <p className="mt-1 text-xs text-slate-500 tabular-nums">
               {Number(loadWeight || 0).toLocaleString('en-US')} lb cargo · {checkpointInterval} mi
-              intervals · {inferredTimezone}
+              spacing{knownOriginTimezone ? ` · ${knownOriginTimezone}` : ''}
             </p>
           </div>
           <button
             type="button"
             onClick={onExpand}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#101C2C] transition hover:border-[#CBD5E1] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-panel transition hover:border-slate-300 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
           >
-            <Edit3 className="h-3 w-3 text-[#0D9488]" aria-hidden="true" />
-            <span>Edit Trip</span>
+            <Edit3 className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+            <span>Edit trip</span>
           </button>
         </div>
       </div>
@@ -280,26 +254,27 @@ export function TripPlanningForm({
   }
 
   return (
-    <form onSubmit={handleSubmit(onValidSubmit)} className="space-y-3" noValidate>
-      <div className="flex items-center justify-between">
-        <h2 className="text-[13px] font-semibold tracking-tight text-[#101C2C]">Route Planner</h2>
-        <button
-          type="button"
-          onClick={handleLoadExample}
-          disabled={isSubmitting}
-          className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#101C2C] transition hover:border-[#0D9488]/40 hover:bg-[#F0FDFA] hover:text-[#0F766E] disabled:opacity-50"
-        >
-          <Sparkles className="h-3 w-3 text-[#0D9488]" aria-hidden="true" />
-          <span>Load Example Trip</span>
-        </button>
+    <form onSubmit={handleSubmit(onValidSubmit)} className="space-y-4" noValidate>
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-[20px] font-bold tracking-[-0.02em] text-slate-950 leading-tight">
+              Plan your next trip
+            </h1>
+            <p className="mt-1 text-[13px] leading-snug text-slate-500">
+              Weather intelligence for every mile across commercial freight corridors.
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* Connected Origin / Destination Inputs */}
-      <div className="relative space-y-2.5">
+      {/* Connected Origin / Destination Inputs with Swap */}
+      <div className="relative space-y-3">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[16px] top-[34px] bottom-[22px] z-10 w-px border-l border-dashed border-slate-300"
+          className="pointer-events-none absolute left-[18px] top-[40px] bottom-[22px] z-10 w-px border-l border-dashed border-slate-300"
         />
+
         <AddressAutocomplete
           id="origin-input"
           label="Origin"
@@ -309,6 +284,20 @@ export function TripPlanningForm({
           onSelect={(loc) => setValue('origin', loc, { shouldValidate: true })}
           error={errors.origin?.message}
         />
+
+        <div className="relative flex items-center justify-end">
+          <button
+            type="button"
+            onClick={handleSwapLocations}
+            disabled={!origin && !destination}
+            aria-label="Swap origin and destination"
+            title="Swap origin and destination"
+            className="z-20 -my-2 inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-600 shadow-panel transition hover:border-[#0D9488] hover:text-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+            <span>Swap</span>
+          </button>
+        </div>
 
         <AddressAutocomplete
           id="destination-input"
@@ -321,23 +310,37 @@ export function TripPlanningForm({
         />
       </div>
 
-      {/* Departure Schedule & Origin-Local Timezone */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Known Origin Timezone (only shown after origin timezone is resolved) */}
+      {knownOriginTimezone && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <span className="inline-flex items-center gap-1.5 text-slate-500">
+            <Clock className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+            <span>Origin timezone</span>
+          </span>
+          <span className="font-medium text-slate-900 tabular-nums">
+            {knownOriginTimezone}{' '}
+            <span className="text-slate-500">({tzOffsetLabel})</span>
+          </span>
+        </div>
+      )}
+
+      {/* Departure Schedule */}
+      <div className="grid grid-cols-2 gap-3">
         <div>
           <label
             htmlFor="departure-date"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]"
+            className="mb-1.5 block text-[13px] font-medium text-slate-700"
           >
-            Departure Date
+            Departure date
           </label>
           <input
             id="departure-date"
             type="date"
             {...register('departureDate')}
-            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] text-[#0F172A] tabular-nums transition hover:border-[#CBD5E1] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
+            className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-900 tabular-nums transition hover:border-slate-300 focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/15"
           />
           {errors.departureDate && (
-            <p className="mt-1 text-[11px] font-medium text-red-600">
+            <p className="mt-1.5 text-xs font-medium text-red-600">
               {errors.departureDate.message}
             </p>
           )}
@@ -346,42 +349,32 @@ export function TripPlanningForm({
         <div>
           <label
             htmlFor="departure-time"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]"
+            className="mb-1.5 block text-[13px] font-medium text-slate-700"
           >
-            Departure Time
+            Departure time
           </label>
           <input
             id="departure-time"
             type="time"
             {...register('departureTime')}
-            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] text-[#0F172A] tabular-nums transition hover:border-[#CBD5E1] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
+            className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-900 tabular-nums transition hover:border-slate-300 focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/15"
           />
           {errors.departureTime && (
-            <p className="mt-1 text-[11px] font-medium text-red-600">
+            <p className="mt-1.5 text-xs font-medium text-red-600">
               {errors.departureTime.message}
             </p>
           )}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] text-[#64748B]">
-        <span className="inline-flex items-center gap-1.5">
-          <Clock className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
-          <span>Origin local time</span>
-        </span>
-        <span className="font-medium text-[#101C2C]">
-          {inferredTimezone} <span className="text-[#64748B]">({tzOffsetLabel})</span>
-        </span>
-      </div>
-
-      {/* Cargo Weight & Checkpoint Sampling */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Cargo Weight & Checkpoint Spacing */}
+      <div className="grid grid-cols-2 gap-3">
         <div>
           <label
             htmlFor="load-weight"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]"
+            className="mb-1.5 block text-[13px] font-medium text-slate-700"
           >
-            Cargo Weight (lb)
+            Cargo weight (lb)
           </label>
           <input
             id="load-weight"
@@ -390,20 +383,20 @@ export function TripPlanningForm({
             max={120000}
             step={500}
             {...register('loadWeightLb', { valueAsNumber: true })}
-            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] text-[#0F172A] tabular-nums transition hover:border-[#CBD5E1] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
+            className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-900 tabular-nums transition hover:border-slate-300 focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/15"
           />
           {errors.loadWeightLb && (
-            <p className="mt-1 text-[11px] font-medium text-red-600">
+            <p className="mt-1.5 text-xs font-medium text-red-600">
               {errors.loadWeightLb.message}
             </p>
           )}
         </div>
 
         <div>
-          <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
-            Checkpoints
+          <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
+            Checkpoint spacing
           </span>
-          <div className="grid h-9 grid-cols-3 gap-0.5 rounded-lg border border-[#E2E8F0] bg-slate-100 p-0.5">
+          <div className="grid h-10 grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-1">
             {([10, 25, 50] as const).map((interval) => (
               <button
                 key={interval}
@@ -413,8 +406,8 @@ export function TripPlanningForm({
                 }
                 className={`rounded-md text-xs font-medium tabular-nums transition ${
                   checkpointInterval === interval
-                    ? 'bg-white font-semibold text-[#101C2C] shadow-panel'
-                    : 'text-[#64748B] hover:text-[#101C2C]'
+                    ? 'bg-white font-semibold text-slate-950 shadow-panel'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 {interval} mi
@@ -424,14 +417,28 @@ export function TripPlanningForm({
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0D9488] px-4 text-[13px] font-semibold text-white shadow-panel transition hover:bg-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0D9488] focus:ring-offset-1 disabled:cursor-not-allowed disabled:bg-teal-600/60"
-      >
-        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-        <span>{isSubmitting ? 'Analyzing Weather & Routes...' : 'Analyze Routes'}</span>
-      </button>
+      <div className="space-y-2.5 pt-1">
+        <button
+          type="submit"
+          disabled={!isValid || isSubmitting}
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0D9488] px-4 text-[13px] font-semibold text-white shadow-panel transition hover:bg-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0D9488] focus:ring-offset-1 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+        >
+          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          <span>{isSubmitting ? 'Analyzing routes...' : 'Analyze routes'}</span>
+        </button>
+
+        <div className="flex items-center justify-between text-xs text-slate-500">
+          <span>Up to 3 truck corridors</span>
+          <button
+            type="button"
+            onClick={handleLoadExample}
+            disabled={isSubmitting}
+            className="font-semibold text-[#0D9488] transition hover:text-[#0F766E] disabled:opacity-50"
+          >
+            Load example trip (Chicago → Detroit)
+          </button>
+        </div>
+      </div>
     </form>
   );
 }
