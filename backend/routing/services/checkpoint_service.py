@@ -49,17 +49,20 @@ def _build_section_profile(
 ) -> tuple[list[tuple[float, float]], list[float], list[float], bool]:
     """Compute cumulative reconciled distance (meters) and cumulative duration (seconds) per vertex."""
     raw_coords = list(section.coordinates)
-    coords = deduplicate_consecutive_coords(raw_coords)
-    if len(coords) < 2:
+    if len(raw_coords) < 2:
         return [], [], [], False
 
-    # Build geodesic distances per edge
-    edge_geodesic_meters: list[float] = []
-    for i in range(len(coords) - 1):
-        edge_geodesic_meters.append(
-            haversine_meters(coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1])
+    # Preserve raw vertex indices so provider span offsets always map 1:1 even across duplicate vertices
+    raw_edge_geodesic_meters: list[float] = [
+        haversine_meters(
+            raw_coords[i][0],
+            raw_coords[i][1],
+            raw_coords[i + 1][0],
+            raw_coords[i + 1][1],
         )
-    total_geom_meters = sum(edge_geodesic_meters)
+        for i in range(len(raw_coords) - 1)
+    ]
+    total_geom_meters = sum(raw_edge_geodesic_meters)
     if total_geom_meters <= 0.0:
         return [], [], [], False
 
@@ -68,21 +71,18 @@ def _build_section_profile(
     )
     distance_scale = target_length_meters / total_geom_meters
 
-    cum_distances: list[float] = [section_start_distance_meters]
-    for d in edge_geodesic_meters:
-        cum_distances.append(cum_distances[-1] + d * distance_scale)
-    # Snap final vertex to exact section target to avoid drift
-    cum_distances[-1] = section_start_distance_meters + target_length_meters
+    raw_cum_distances: list[float] = [section_start_distance_meters]
+    for d in raw_edge_geodesic_meters:
+        raw_cum_distances.append(raw_cum_distances[-1] + d * distance_scale)
+    raw_cum_distances[-1] = section_start_distance_meters + target_length_meters
 
-    # Determine edge durations using spans when available and aligned
-    n_edges = len(edge_geodesic_meters)
+    n_edges = len(raw_edge_geodesic_meters)
     target_duration = max(0.0, section.duration_seconds)
     used_spans = False
-    cum_durations: list[float] = [section_start_duration_seconds]
+    raw_cum_durations: list[float] = [section_start_duration_seconds]
 
     valid_spans = [s for s in section.spans if s.duration_seconds >= 0 and s.offset >= 0]
-    # Only use span offsets directly if deduplication didn't shift vertex count
-    if valid_spans and len(coords) == len(raw_coords) and target_duration > 0:
+    if valid_spans and target_duration > 0:
         sorted_spans = sorted(valid_spans, key=lambda s: s.offset)
         edge_durations = [0.0] * n_edges
         for span_idx, span in enumerate(sorted_spans):
@@ -94,11 +94,11 @@ def _build_section_profile(
             )
             if end_v <= start_v:
                 continue
-            span_geom = sum(edge_geodesic_meters[start_v:end_v])
+            span_geom = sum(raw_edge_geodesic_meters[start_v:end_v])
             if span_geom > 0:
                 for e_idx in range(start_v, end_v):
                     edge_durations[e_idx] = span.duration_seconds * (
-                        edge_geodesic_meters[e_idx] / span_geom
+                        raw_edge_geodesic_meters[e_idx] / span_geom
                     )
             else:
                 per_edge = span.duration_seconds / (end_v - start_v)
@@ -109,16 +109,41 @@ def _build_section_profile(
         if sum_span_dur > 0:
             dur_scale = target_duration / sum_span_dur
             for d in edge_durations:
-                cum_durations.append(cum_durations[-1] + d * dur_scale)
-            cum_durations[-1] = section_start_duration_seconds + target_duration
+                raw_cum_durations.append(raw_cum_durations[-1] + d * dur_scale)
+            raw_cum_durations[-1] = section_start_duration_seconds + target_duration
             used_spans = True
 
     if not used_spans:
-        cum_durations = [section_start_duration_seconds]
-        for d in edge_geodesic_meters:
+        raw_cum_durations = [section_start_duration_seconds]
+        for d in raw_edge_geodesic_meters:
             frac = d / total_geom_meters
-            cum_durations.append(cum_durations[-1] + target_duration * frac)
-        cum_durations[-1] = section_start_duration_seconds + target_duration
+            raw_cum_durations.append(raw_cum_durations[-1] + target_duration * frac)
+        raw_cum_durations[-1] = section_start_duration_seconds + target_duration
+
+    # Prune zero-length consecutive duplicates while retaining exact cumulative distance & duration
+    coords: list[tuple[float, float]] = [raw_coords[0]]
+    cum_distances: list[float] = [raw_cum_distances[0]]
+    cum_durations: list[float] = [raw_cum_durations[0]]
+    for idx in range(1, len(raw_coords)):
+        if raw_edge_geodesic_meters[idx - 1] > 0.01 or idx == len(raw_coords) - 1:
+            if (
+                idx == len(raw_coords) - 1
+                and len(coords) > 0
+                and haversine_meters(coords[-1][0], coords[-1][1], raw_coords[idx][0], raw_coords[idx][1]) <= 0.01
+            ):
+                # Keep end totals on last distinct vertex
+                cum_distances[-1] = raw_cum_distances[idx]
+                cum_durations[-1] = raw_cum_durations[idx]
+            else:
+                coords.append(raw_coords[idx])
+                cum_distances.append(raw_cum_distances[idx])
+                cum_durations.append(raw_cum_durations[idx])
+
+    if len(coords) < 2:
+        coords = deduplicate_consecutive_coords(raw_coords)
+        if len(coords) < 2:
+            return [], [], [], False
+        return coords, [raw_cum_distances[0], raw_cum_distances[-1]], [raw_cum_durations[0], raw_cum_durations[-1]], used_spans
 
     return coords, cum_distances, cum_durations, used_spans
 

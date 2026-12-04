@@ -149,6 +149,14 @@ def test_here_geocoding_and_routing_providers_mocked(settings) -> None:
     assert len(routes) >= 2
 
 
+def test_wsgi_and_asgi_applications_importable() -> None:
+    from config.asgi import application as asgi_app
+    from config.wsgi import application as wsgi_app
+
+    assert callable(asgi_app)
+    assert callable(wsgi_app)
+
+
 def test_health_and_geocode_api_endpoints(settings) -> None:
     settings.HERE_API_KEY = "test-key"
     client = APIClient()

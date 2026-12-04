@@ -183,7 +183,7 @@ class CorridorService:
         forecasts: dict[tuple[float, float], CoordinateForecast] = (
             self._weather_service.get_forecasts_for_coordinates(
                 grid_lat_lng,
-                forecast_days=3,  # Covers 72h >= 48h window cleanly
+                forecast_days=4,  # Covers 96h >= 48h window across all UTC hours
             )
         )
 

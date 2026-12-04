@@ -176,3 +176,29 @@ def test_multi_section_and_duplicate_coordinates() -> None:
     )
     assert [round(c.distance_miles, 2) for c in multi_res.checkpoints] == [0.0, 25.0, 50.0, 75.0, 100.0]
     assert multi_res.checkpoints[-1].eta_utc == dep + timedelta(seconds=6000)
+
+
+def test_segment_spans_preserved_with_duplicate_vertices() -> None:
+    dep = datetime(2026, 12, 5, 14, 0, tzinfo=UTC)
+    total_m = 100.0 * METERS_PER_MILE
+    # Duplicate vertex at index 1->2; span 1 starts at offset=2 (midpoint)
+    section = RouteSection(
+        index=0,
+        coordinates=((41.8781, -87.6298), (41.8781, -86.66), (41.8781, -86.66), (41.8781, -85.69)),
+        length_meters=total_m,
+        duration_seconds=10000.0,
+        spans=(
+            RouteSpan(offset=0, length_meters=total_m / 2.0, duration_seconds=7000.0),
+            RouteSpan(offset=2, length_meters=total_m / 2.0, duration_seconds=3000.0),
+        ),
+    )
+    route = NormalizedRoute(
+        provider_route_id="dup-span",
+        strategy="primary",
+        sections=(section,),
+        total_length_meters=total_m,
+        total_duration_seconds=10000.0,
+    )
+    res = generate_route_checkpoints(route, route_id="route-a", interval_miles=50, departure_at_utc=dep)
+    assert res.eta_method == "segment_spans"
+    assert abs(res.checkpoints[1].elapsed_seconds - 7000.0) < 10.0
