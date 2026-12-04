@@ -1,0 +1,91 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "checks": [
+    {
+      "name": "System preference dark resolves on initial load",
+      "passed": true,
+      "details": "dark"
+    },
+    {
+      "name": "Light mode sidebar renders white surface",
+      "passed": true,
+      "details": "rgb(255, 255, 255)"
+    },
+    {
+      "name": "Dark mode sidebar renders #111827 surface",
+      "passed": true,
+      "details": "rgb(17, 24, 39)"
+    },
+    {
+      "name": "Dark theme persisted after reload",
+      "passed": true,
+      "details": "dark"
+    },
+    {
+      "name": "Live route analysis returned route cards + layers",
+      "passed": true,
+      "details": "aria-pressed count=5"
+    },
+    {
+      "name": "Timeline +24h scrub triggered zero backend requests",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Rapid theme switching preserved analysis, +24h hour, popup, and made zero backend calls",
+      "passed": true,
+      "details": "apiCalls=0, hour24=true, popup=true"
+    },
+    {
+      "name": "Dark viewport 1920x1080 zero overflow",
+      "passed": true,
+      "details": "1920/1920"
+    },
+    {
+      "name": "Dark viewport 1280x800 zero overflow",
+      "passed": true,
+      "details": "1280/1280"
+    },
+    {
+      "name": "Dark viewport 768x1024 zero overflow",
+      "passed": true,
+      "details": "768/768"
+    },
+    {
+      "name": "Dark viewport 390x844 zero overflow",
+      "passed": true,
+      "details": "390/390"
+    },
+    {
+      "name": "Light viewport 1920x1080 zero overflow",
+      "passed": true,
+      "details": "1920/1920"
+    },
+    {
+      "name": "Light viewport 1280x800 zero overflow",
+      "passed": true,
+      "details": "1280/1280"
+    },
+    {
+      "name": "Light viewport 768x1024 zero overflow",
+      "passed": true,
+      "details": "768/768"
+    },
+    {
+      "name": "Light viewport 390x844 zero overflow",
+      "passed": true,
+      "details": "390/390"
+    },
+    {
+      "name": "Zero runtime console errors",
+      "passed": true,
+      "details": "[]"
+    },
+    {
+      "name": "Zero uncaught page errors",
+      "passed": true,
+      "details": "[]"
+    }
+  ]
+}

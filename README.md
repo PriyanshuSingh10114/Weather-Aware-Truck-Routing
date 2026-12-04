@@ -159,7 +159,8 @@ Open `http://localhost:5173`.
 | Variable | Default | Description |
 |---|---|---|
 | `VITE_API_BASE_URL` | `http://localhost:8000/api/v1` | Backend API base URL |
-| `VITE_MAP_STYLE_URL` | `https://tiles.openfreemap.org/styles/positron` | MapLibre style URL |
+| `VITE_MAP_LIGHT_STYLE_URL` | `https://tiles.openfreemap.org/styles/positron` | MapLibre basemap style URL for Light mode |
+| `VITE_MAP_DARK_STYLE_URL` | `https://tiles.openfreemap.org/styles/dark` | MapLibre basemap style URL for Dark mode |
 
 ---
 
@@ -240,7 +241,7 @@ npm run build
    - Health check path: `/api/v1/health/`.
 2. **Frontend on Vercel:**
    - Import the repository with **Root Directory** set to `frontend`.
-   - Set `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1` and `VITE_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/positron`.
+   - Set `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`, `VITE_MAP_LIGHT_STYLE_URL=https://tiles.openfreemap.org/styles/positron`, and `VITE_MAP_DARK_STYLE_URL=https://tiles.openfreemap.org/styles/dark`.
    - [`frontend/vercel.json`](frontend/vercel.json) provides SPA routing rewrites.
 3. **Free-tier Considerations:** Render free web services experience cold starts (~30–50s after inactivity) and restart-scoped `LocMemCache`.
 
@@ -260,6 +261,6 @@ npm run build
 
 - Commercial truck routing and geocoding powered by **TomTom** (`https://www.tomtom.com/`), with optional **HERE Technologies** adapter support.
 - Hourly weather forecasts provided by **Open-Meteo** (`https://open-meteo.com/`).
-- Vector map tiles provided by **CARTO Voyager** & **OpenStreetMap** contributors.
+- Vector map tiles provided by **OpenFreeMap** & **OpenMapTiles** (`https://openfreemap.org/`), data from **OpenStreetMap** contributors.
 
 > **Disclaimer:** HaulCast recommendations are advisory planning aids based on hourly weather forecasts. Drivers and dispatchers remain responsible for verifying official DOT road closures, active National Weather Service warnings, vehicle weight/height restrictions, and real-time road conditions.

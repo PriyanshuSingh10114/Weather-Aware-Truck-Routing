@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
 import { TopNav } from '../components/layout/TopNav';
 import { MapErrorBoundary } from '../components/map/MapErrorBoundary';
 import { RiskLegend } from '../components/map/RiskLegend';
@@ -9,11 +10,14 @@ import { CheckpointDetailsPanel } from '../components/routes/CheckpointDetailsPa
 import { RouteComparisonList } from '../components/routes/RouteComparisonList';
 import { TripPlanningForm } from '../components/trip/TripPlanningForm';
 import { ForecastTimeline } from '../components/weather/ForecastTimeline';
+import { ThemeProvider } from '../hooks/useTheme';
 import type {
   CorridorForecastResponse,
   HealthResponse,
   RouteAnalysisResponse,
 } from '../types/routing';
+import { enhanceBasemapStyle, ensureCustomSourcesAndLayers } from '../utils/mapStyle';
+import { THEME_STORAGE_KEY } from '../utils/theme';
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -436,5 +440,104 @@ describe('TopNav & ErrorBoundary & CheckpointDetails', () => {
 
     await user.click(screen.getByRole('button', { name: /Checkpoint breakdown/i }));
     expect(screen.getByRole('button', { name: 'Load+' })).toBeInTheDocument();
+  });
+});
+
+describe('Theme System & Basemap Restoration', () => {
+  it('persists Light, Dark, and System theme selection in localStorage and DOM', async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+
+    const listeners: ((e: MediaQueryListEvent) => void)[] = [];
+    const matchMediaMock = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: (_evt: string, cb: (e: MediaQueryListEvent) => void) => listeners.push(cb),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal('matchMedia', matchMediaMock);
+
+    render(
+      <ThemeProvider>
+        <TopNav />
+      </ThemeProvider>
+    );
+
+    // Default System with OS prefers-color-scheme: dark
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    await user.click(screen.getByRole('radio', { name: /Light theme/i }));
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.dataset.theme).toBe('light');
+
+    await user.click(screen.getByRole('radio', { name: /Dark theme/i }));
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    await user.click(screen.getByRole('radio', { name: /System theme/i }));
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    vi.unstubAllGlobals();
+  });
+
+  it('enhances light and dark basemap styles with zoom 3+ state borders, highways, water, and legible labels', () => {
+    const rawStyle = {
+      version: 8,
+      sources: {},
+      layers: [
+        { id: 'background', type: 'background', paint: {} },
+        { id: 'water', type: 'fill', source: 'openmaptiles', paint: {} },
+        { id: 'boundary_3', type: 'line', source: 'openmaptiles', minzoom: 8, paint: {} },
+        { id: 'highway_motorway_subtle', type: 'line', source: 'openmaptiles', minzoom: 6, paint: {} },
+        { id: 'label_city', type: 'symbol', source: 'openmaptiles', minzoom: 5, layout: {}, paint: {} },
+        { id: 'label_state', type: 'symbol', source: 'openmaptiles', minzoom: 5, layout: {}, paint: {} },
+      ],
+    } as unknown as StyleSpecification;
+
+    const light = enhanceBasemapStyle(rawStyle, 'light');
+    const lightBoundary = light.layers.find((l) => l.id === 'boundary_3');
+    const lightMot = light.layers.find((l) => l.id === 'highway_motorway_subtle');
+    const lightWater = light.layers.find((l) => l.id === 'water');
+    expect(lightBoundary?.minzoom).toBe(3);
+    expect('layout' in (lightBoundary as object)).toBe(false);
+    expect(lightMot?.minzoom).toBe(3);
+    expect((lightWater?.paint as Record<string, unknown>)['fill-color']).toBe('#B4D2E7');
+
+    const dark = enhanceBasemapStyle(rawStyle, 'dark');
+    const darkBg = dark.layers.find((l) => l.id === 'background');
+    const darkWater = dark.layers.find((l) => l.id === 'water');
+    const darkCity = dark.layers.find((l) => l.id === 'label_city');
+    expect((darkBg?.paint as Record<string, unknown>)['background-color']).toBe('#111A2B');
+    expect((darkWater?.paint as Record<string, unknown>)['fill-color']).toBe('#0B223D');
+    expect((darkCity?.paint as Record<string, unknown>)['text-color']).toBe('#E2E8F0');
+  });
+
+  it('idempotently restores custom sources and layers across rapid theme switches', () => {
+    const sources = new Map<string, unknown>();
+    const layers = new Map<string, unknown>();
+    const mockMap = {
+      getSource: (id: string) => sources.get(id),
+      addSource: vi.fn((id: string, spec: unknown) => sources.set(id, spec)),
+      getLayer: (id: string) => layers.get(id),
+      addLayer: vi.fn((spec: { id: string }) => layers.set(spec.id, spec)),
+      setPaintProperty: vi.fn(),
+    } as unknown as MapLibreMap;
+
+    ensureCustomSourcesAndLayers(mockMap, 'light');
+    expect(mockMap.addSource).toHaveBeenCalledTimes(5);
+    expect(mockMap.addLayer).toHaveBeenCalledTimes(7);
+
+    // Calling again after style restoration or theme toggle must not duplicate sources/layers
+    ensureCustomSourcesAndLayers(mockMap, 'dark');
+    expect(mockMap.addSource).toHaveBeenCalledTimes(5);
+    expect(mockMap.addLayer).toHaveBeenCalledTimes(7);
+    expect(mockMap.setPaintProperty).toHaveBeenCalledWith(
+      'route-outlines-selected-layer',
+      'line-color',
+      '#F1F5F9'
+    );
   });
 });
