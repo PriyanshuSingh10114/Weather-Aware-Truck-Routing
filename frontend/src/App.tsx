@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { TopNav } from './components/layout/TopNav';
+import { MapErrorBoundary } from './components/map/MapErrorBoundary';
 import { CheckpointDetailsPanel } from './components/routes/CheckpointDetailsPanel';
 import { RouteComparisonList } from './components/routes/RouteComparisonList';
 import { TripPlanningForm } from './components/trip/TripPlanningForm';
@@ -201,27 +202,29 @@ export function Dashboard() {
         {/* Primary Map Workspace + Bottom Timeline & Checkpoint Drawer */}
         <main className="flex min-w-0 flex-1 flex-col lg:min-h-0">
           <div className="relative h-[440px] lg:h-auto lg:flex-1 lg:min-h-[400px]">
-            <Suspense
-              fallback={
-                <div className="flex h-full min-h-[400px] items-center justify-center bg-slate-100 text-xs text-slate-500">
-                  Loading interactive map...
-                </div>
-              }
-            >
-              <RouteMap
-                analysis={activeAnalysis}
-                selectedRouteId={selectedRoute?.id ?? null}
-                onSelectRoute={(routeId) => {
-                  setSelectedRouteId(routeId);
-                  setFocusedCheckpoint(null);
-                }}
-                corridorData={corridorQuery.data}
-                forecastHour={forecastHour}
-                focusedCheckpoint={focusedCheckpoint}
-                onSelectCheckpoint={setFocusedCheckpoint}
-                originTimezone={originTimezone}
-              />
-            </Suspense>
+            <MapErrorBoundary>
+              <Suspense
+                fallback={
+                  <div className="flex h-full min-h-[400px] items-center justify-center bg-slate-100 text-xs text-slate-500">
+                    Loading interactive map...
+                  </div>
+                }
+              >
+                <RouteMap
+                  analysis={activeAnalysis}
+                  selectedRouteId={selectedRoute?.id ?? null}
+                  onSelectRoute={(routeId) => {
+                    setSelectedRouteId(routeId);
+                    setFocusedCheckpoint(null);
+                  }}
+                  corridorData={corridorQuery.data}
+                  forecastHour={forecastHour}
+                  focusedCheckpoint={focusedCheckpoint}
+                  onSelectCheckpoint={setFocusedCheckpoint}
+                  originTimezone={originTimezone}
+                />
+              </Suspense>
+            </MapErrorBoundary>
           </div>
 
           <ForecastTimeline

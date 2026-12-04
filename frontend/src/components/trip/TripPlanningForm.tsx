@@ -1,7 +1,6 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { Clock, Compass, Loader2, Scale, Sparkles } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { EXAMPLE_TRIP } from '../../constants/risk';
 import type { GeocodingResult, RouteAnalyzeRequest } from '../../types/routing';
@@ -43,7 +42,7 @@ const tripFormSchema = z
     departureDate: z.string().min(1, 'Select a departure date.'),
     departureTime: z.string().min(1, 'Select a departure time.'),
     loadWeightLb: z
-      .number({ invalid_type_error: 'Enter cargo weight in pounds.' })
+      .number({ message: 'Enter cargo weight in pounds.' })
       .finite('Load weight must be a finite number.')
       .positive('Load weight must be greater than 0 lb.')
       .max(120000, 'Load weight cannot exceed 120,000 lb.'),
@@ -115,6 +114,21 @@ const tripFormSchema = z
 
 type TripFormValues = z.infer<typeof tripFormSchema>;
 
+const tripFormResolver: Resolver<TripFormValues> = async (values) => {
+  const parsed = tripFormSchema.safeParse(values);
+  if (parsed.success) {
+    return { values: parsed.data, errors: {} };
+  }
+  const errors: Record<string, { type: string; message: string }> = {};
+  for (const issue of parsed.error.issues) {
+    const key = String(issue.path[0] ?? '');
+    if (key && !errors[key]) {
+      errors[key] = { type: String(issue.code), message: issue.message };
+    }
+  }
+  return { values: {}, errors };
+};
+
 interface TripPlanningFormProps {
   onSubmitTrip: (request: RouteAnalyzeRequest, originTimezone: string) => void;
   isSubmitting: boolean;
@@ -131,7 +145,7 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
     watch,
     formState: { errors },
   } = useForm<TripFormValues>({
-    resolver: zodResolver(tripFormSchema),
+    resolver: tripFormResolver,
     defaultValues: {
       origin: null,
       destination: null,

@@ -1,6 +1,12 @@
 import { bbox, featureCollection, lineString } from '@turf/turf';
 import { Layers, LocateFixed, MapPin, Minus, Plus } from 'lucide-react';
-import maplibregl from 'maplibre-gl';
+import {
+  AttributionControl,
+  type GeoJSONSource,
+  Map as MapLibreMap,
+  Marker,
+  Popup,
+} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_MAP_STYLE_URL, RISK_META } from '../../constants/risk';
@@ -75,9 +81,9 @@ export function RouteMap({
   originTimezone,
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const popupRef = useRef<maplibregl.Popup | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const popupRef = useRef<Popup | null>(null);
+  const markersRef = useRef<Marker[]>([]);
   const lastFittedAnalysisIdRef = useRef<string | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
@@ -114,7 +120,7 @@ export function RouteMap({
     const container = containerRef.current;
     if (!container || mapRef.current) return;
 
-    const map = new maplibregl.Map({
+    const map = new MapLibreMap({
       container,
       style: DEFAULT_MAP_STYLE_URL,
       center: [-95.7129, 39.5],
@@ -122,7 +128,7 @@ export function RouteMap({
       attributionControl: false,
     });
 
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+    map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
     map.on('error', (e) => {
       console.warn('MapLibre runtime warning:', e?.error?.message || e);
@@ -316,11 +322,9 @@ export function RouteMap({
     checkpointsByIdRef.current.clear();
 
     if (!analysis) {
-      (map.getSource('route-outlines') as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_FC);
-      (map.getSource('route-segments') as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_FC);
-      (map.getSource('route-checkpoints') as maplibregl.GeoJSONSource | undefined)?.setData(
-        EMPTY_FC
-      );
+      (map.getSource('route-outlines') as GeoJSONSource | undefined)?.setData(EMPTY_FC);
+      (map.getSource('route-segments') as GeoJSONSource | undefined)?.setData(EMPTY_FC);
+      (map.getSource('route-checkpoints') as GeoJSONSource | undefined)?.setData(EMPTY_FC);
       popupRef.current?.remove();
       return;
     }
@@ -381,15 +385,15 @@ export function RouteMap({
       }
     }
 
-    (map.getSource('route-outlines') as maplibregl.GeoJSONSource | undefined)?.setData({
+    (map.getSource('route-outlines') as GeoJSONSource | undefined)?.setData({
       type: 'FeatureCollection',
       features: outlineFeatures,
     });
-    (map.getSource('route-segments') as maplibregl.GeoJSONSource | undefined)?.setData({
+    (map.getSource('route-segments') as GeoJSONSource | undefined)?.setData({
       type: 'FeatureCollection',
       features: segmentFeatures,
     });
-    (map.getSource('route-checkpoints') as maplibregl.GeoJSONSource | undefined)?.setData({
+    (map.getSource('route-checkpoints') as GeoJSONSource | undefined)?.setData({
       type: 'FeatureCollection',
       features: checkpointFeatures,
     });
@@ -405,13 +409,13 @@ export function RouteMap({
       return el;
     };
 
-    const originMarker = new maplibregl.Marker({
+    const originMarker = new Marker({
       element: createPin('O', '#0F172A', `Origin: ${analysis.origin.label}`),
     })
       .setLngLat([analysis.origin.longitude, analysis.origin.latitude])
       .addTo(map);
 
-    const destMarker = new maplibregl.Marker({
+    const destMarker = new Marker({
       element: createPin('D', '#2563EB', `Destination: ${analysis.destination.label}`),
     })
       .setLngLat([analysis.destination.longitude, analysis.destination.latitude])
@@ -430,8 +434,8 @@ export function RouteMap({
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
-    const heatSource = map.getSource('corridor-heatmap') as maplibregl.GeoJSONSource | undefined;
-    const unknownSource = map.getSource('corridor-unknown') as maplibregl.GeoJSONSource | undefined;
+    const heatSource = map.getSource('corridor-heatmap') as GeoJSONSource | undefined;
+    const unknownSource = map.getSource('corridor-unknown') as GeoJSONSource | undefined;
     if (!heatSource || !unknownSource) return;
 
     if (!corridorData || !corridorData.hourly_risks[forecastHour]) {
@@ -494,7 +498,7 @@ export function RouteMap({
     }
 
     popupRef.current?.remove();
-    const popup = new maplibregl.Popup({ offset: 12, closeButton: true })
+    const popup = new Popup({ offset: 12, closeButton: true })
       .setLngLat([focusedCheckpoint.longitude, focusedCheckpoint.latitude])
       .setHTML(buildCheckpointPopupHtml(focusedCheckpoint, originTzRef.current))
       .addTo(map);
