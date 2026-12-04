@@ -1,0 +1,67 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": [
+    {
+      "name": "No auto-analyze on initial load",
+      "passed": true,
+      "details": "analyzeCallsOnLoad=0"
+    },
+    {
+      "name": "Initial 1440x900 zero horizontal overflow",
+      "passed": true,
+      "details": "1440/1440"
+    },
+    {
+      "name": "Form collapsed to Trip Summary Bar after analysis",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Timeline +24h scrub preserves zero network calls",
+      "passed": true,
+      "details": "readout=true, netCalls=0"
+    },
+    {
+      "name": "Viewport 1920x1080 zero horizontal overflow",
+      "passed": true,
+      "details": "1920/1920"
+    },
+    {
+      "name": "Viewport 1280x800 zero horizontal overflow",
+      "passed": true,
+      "details": "1280/1280"
+    },
+    {
+      "name": "Viewport 1024x768 zero horizontal overflow",
+      "passed": true,
+      "details": "1024/1024"
+    },
+    {
+      "name": "Viewport 768x1024 zero horizontal overflow",
+      "passed": true,
+      "details": "768/768"
+    },
+    {
+      "name": "Viewport 390x844 zero horizontal overflow",
+      "passed": true,
+      "details": "390/390"
+    },
+    {
+      "name": "Mobile 390x844 expanded checkpoint cards zero overflow",
+      "passed": true,
+      "details": "390/390"
+    },
+    {
+      "name": "Zero runtime console errors",
+      "passed": true,
+      "details": "[]"
+    },
+    {
+      "name": "Zero uncaught page errors",
+      "passed": true,
+      "details": "[]"
+    }
+  ]
+}

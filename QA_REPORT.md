@@ -1,4 +1,4 @@
-# RouteShield — Final Provider Migration & Verification Report
+# HaulCast — Final Provider Migration & Verification Report
 
 **Audit Date:** December 4, 2026  
 **Active Routing & Geocoding Provider:** **TomTom** (`ROUTING_PROVIDER=tomtom`, Classic Search v2 + Truck Routing v1)  
@@ -11,7 +11,7 @@
 
 **Verdict:** **Ready for Public Deployment (Render + Vercel)**
 
-RouteShield has been migrated to **TomTom Freemium** as its default routing and geocoding provider, tested live across all 5 required US corridors, verified end-to-end in headless Chrome **with zero API mocking**, and validated against a risk-exact WebGL corridor visualization. All backend (`71 passed`), frontend (`6 passed`), lint (`Ruff` + `ESLint`), TypeScript strict checks, and Vite production builds pass cleanly.
+HaulCast has been migrated to **TomTom Freemium** as its default routing and geocoding provider, tested live across all 5 required US corridors, verified end-to-end in headless Chrome **with zero API mocking**, and validated against a risk-exact WebGL corridor visualization. All backend (`71 passed`), frontend (`6 passed`), lint (`Ruff` + `ESLint`), TypeScript strict checks, and Vite production builds pass cleanly.
 
 ---
 

@@ -1,8 +1,8 @@
-# RouteShield Architecture
+# HaulCast Architecture
 
 ## 1. System Overview
 
-RouteShield is a monorepo composed of a stateless **Django REST Framework** backend (`backend/`) and a **React + TypeScript + MapLibre GL JS** single-page application (`frontend/`). All risk classification, unit normalization, ETA interpolation, and route recommendation rules live authoritatively on the backend.
+HaulCast is a monorepo composed of a stateless **Django REST Framework** backend (`backend/`) and a **React + TypeScript + MapLibre GL JS** single-page application (`frontend/`). All risk classification, unit normalization, ETA interpolation, and route recommendation rules live authoritatively on the backend.
 
 ```mermaid
 flowchart LR

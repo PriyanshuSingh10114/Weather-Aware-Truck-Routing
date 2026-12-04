@@ -1,11 +1,11 @@
-# RouteShield — Loom Walkthrough Script (7–9 Minutes)
+# HaulCast — Loom Walkthrough Script (7–9 Minutes)
 
 > **Preparation Note:** Verify `TOMTOM_API_KEY` is configured in `backend/.env` (`ROUTING_PROVIDER=tomtom`) and run a real trip analysis prior to recording. Recommended demonstration trip: **Chicago, IL → Minneapolis, MN** (`42,000 lb`, `25-mile` checkpoints), which returns 3 distinct TomTom truck routes and live Open-Meteo corridor weather variation. If live weather along the demonstration corridor is mild, demonstrate load-based escalation (`> 30,000 lb` and `> 40,000 lb`) and all-routes-unsafe behavior using the automated pytest suite (`backend/routing/tests/test_risk_engine.py` and `test_recommendation.py`) rather than modifying production forecasts.
 
 ---
 
 ### 0:00–0:45 — Problem Statement & Application Overview
-- Introduce **RouteShield**, a weather-aware commercial truck routing platform built with Django 5.2 LTS + DRF, React + TypeScript, MapLibre GL JS, TomTom Truck Routing v1 / Search v2, and Open-Meteo.
+- Introduce **HaulCast** (*Weather intelligence for every mile*), a weather-aware commercial truck routing platform built with Django 5.2 LTS + DRF, React + TypeScript, MapLibre GL JS, TomTom Truck Routing v1 / Search v2, and Open-Meteo.
 - Explain why commercial trucks cannot simply pick the fastest route: high winds interact nonlinearly with cargo load weight, and weather evolves *along* the trip as the truck reaches each mile marker hours after departure.
 - Show the operations dashboard opening directly into the map-first workspace.
 
@@ -27,7 +27,7 @@
 - If live weather is mild, run `pytest backend/routing/tests/test_risk_engine.py -v` in terminal to show exact boundary tests (`30,000` vs `30,001` lb and `40,000` vs `40,001` lb).
 
 ### 4:30–5:30 — Deterministic Route Recommendation Logic
-- Explain why RouteShield uses a deterministic lexicographical tuple rather than arbitrary weighted heuristics:
+- Explain why HaulCast uses a deterministic lexicographical tuple rather than arbitrary weighted heuristics:
   1. Exclude any route with `No Travel` exposure or incomplete essential forecast coverage.
   2. Rank remaining routes by `(severe_miles, high_miles, average_risk, duration_seconds)`.
 - Highlight the deterministic explanation banner and how **All Routes Unsafe** suppresses recommendations with a prominent No Travel warning.

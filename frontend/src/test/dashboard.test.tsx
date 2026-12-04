@@ -2,17 +2,27 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { TopNav } from '../components/layout/TopNav';
+import { MapErrorBoundary } from '../components/map/MapErrorBoundary';
 import { RiskLegend } from '../components/map/RiskLegend';
+import { CheckpointDetailsPanel } from '../components/routes/CheckpointDetailsPanel';
 import { RouteComparisonList } from '../components/routes/RouteComparisonList';
 import { TripPlanningForm } from '../components/trip/TripPlanningForm';
 import { ForecastTimeline } from '../components/weather/ForecastTimeline';
-import type { CorridorForecastResponse, RouteAnalysisResponse } from '../types/routing';
+import type {
+  CorridorForecastResponse,
+  HealthResponse,
+  RouteAnalysisResponse,
+} from '../types/routing';
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+  const Wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+  );
+  return render(ui, { wrapper: Wrapper });
 }
 
 function makeMockAnalysis(overrides?: Partial<RouteAnalysisResponse>): RouteAnalysisResponse {
@@ -195,6 +205,35 @@ describe('TripPlanningForm', () => {
     expect(onSubmit.mock.calls[0][0].load_weight_lb).toBe(42000);
     expect(onSubmit.mock.calls[0][0].checkpoint_interval_miles).toBe(25);
   });
+
+  it('renders compact collapsed summary bar and triggers onExpand when Edit Trip is clicked', async () => {
+    const user = userEvent.setup();
+    const onExpand = vi.fn();
+    const onSubmit = vi.fn();
+    const { rerender } = renderWithQuery(
+      <TripPlanningForm
+        onSubmitTrip={onSubmit}
+        isSubmitting={false}
+        isCollapsed={false}
+        onExpand={onExpand}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Load Example Trip/i }));
+    rerender(
+      <TripPlanningForm
+        onSubmitTrip={onSubmit}
+        isSubmitting={false}
+        isCollapsed={true}
+        onExpand={onExpand}
+      />
+    );
+
+    expect(screen.getByText('Chicago')).toBeInTheDocument();
+    expect(screen.getByText('Detroit')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Edit Trip/i }));
+    expect(onExpand).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('RouteComparisonList', () => {
@@ -241,7 +280,7 @@ describe('RouteComparisonList', () => {
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      /No Travel Warning — No Safe Route Available/i
+      /No Travel Warning — All Routes Unsafe/i
     );
     expect(screen.getByText(/Delay departure until severe weather clears/i)).toBeInTheDocument();
   });
@@ -262,7 +301,7 @@ describe('ForecastTimeline & RiskLegend', () => {
         originTimezone="America/Chicago"
       />
     );
-    expect(screen.getByText(/Loading corridor forecast/i)).toBeInTheDocument();
+    expect(screen.getByText(/Loading 48h corridor grid/i)).toBeInTheDocument();
 
     rerender(
       <ForecastTimeline
@@ -313,6 +352,9 @@ describe('ForecastTimeline & RiskLegend', () => {
     const slider = screen.getByRole('slider');
     fireEvent.change(slider, { target: { value: '12' } });
     expect(onChangeHour).toHaveBeenCalledWith(12);
+
+    fireEvent.click(screen.getByRole('button', { name: '24h' }));
+    expect(onChangeHour).toHaveBeenCalledWith(24);
   });
 
   it('renders all six risk tiers including unknown coverage notice', () => {
@@ -323,5 +365,66 @@ describe('ForecastTimeline & RiskLegend', () => {
     expect(screen.getByText('Severe')).toBeInTheDocument();
     expect(screen.getByText('No Travel')).toBeInTheDocument();
     expect(screen.getByText('Unknown')).toBeInTheDocument();
+  });
+});
+
+describe('TopNav & ErrorBoundary & CheckpointDetails', () => {
+  it('displays HaulCast branding, honest health states, and accessible Advisory popover', async () => {
+    const user = userEvent.setup();
+    const readyHealth: HealthResponse = {
+      status: 'ok',
+      service: 'routeshield-backend',
+      version: '1.0.0',
+      providers: {
+        active_provider: 'tomtom',
+        routing_provider: 'TomTom Truck Routing v1',
+        geocoding_provider: 'TomTom Search v2',
+        routing_configured: true,
+        weather_provider: 'Open-Meteo',
+        weather_base_url: 'https://api.open-meteo.com/v1/forecast',
+      },
+      timestamp_utc: '2026-12-05T12:00:00+00:00',
+    };
+
+    const { rerender } = render(<TopNav healthLoading={true} />);
+    expect(screen.getByText('HaulCast')).toBeInTheDocument();
+    expect(screen.getByText('Checking live feeds')).toBeInTheDocument();
+
+    rerender(<TopNav health={readyHealth} healthLoading={false} healthError={false} />);
+    expect(screen.getByText('Live feeds active')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Operational advisory and data sources/i }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(/TomTom Truck Routing v1/i);
+  });
+
+  it('catches map render failures cleanly in MapErrorBoundary', () => {
+    const Boom = () => {
+      throw new Error('WebGL disabled');
+    };
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MapErrorBoundary>
+        <Boom />
+      </MapErrorBoundary>
+    );
+    expect(screen.getByText(/Interactive map could not be initialized/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Reload Map/i })).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it('expands CheckpointDetailsPanel and displays Load+ filter option', async () => {
+    const user = userEvent.setup();
+    const analysis = makeMockAnalysis();
+    render(
+      <CheckpointDetailsPanel
+        route={analysis.routes[0]}
+        originTimezone="America/Chicago"
+        focusedCheckpointId={null}
+        onSelectCheckpoint={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Checkpoint Weather Breakdown/i }));
+    expect(screen.getByRole('button', { name: 'Load+' })).toBeInTheDocument();
   });
 });

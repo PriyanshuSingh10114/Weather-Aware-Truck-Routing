@@ -1,6 +1,6 @@
-# RouteShield — Weather-Aware Commercial Truck Routing Platform
+# HaulCast — Weather-Aware Commercial Truck Routing Platform
 
-RouteShield is a full-stack geospatial operations dashboard that helps truck drivers and dispatchers evaluate commercial truck routes against **ETA-aligned hourly weather forecasts** and **cargo-weight wind escalation rules**, complete with an interactive **0–48 hour weather corridor heatmap**.
+HaulCast ("Weather intelligence for every mile") is a full-stack geospatial operations dashboard that helps truck drivers and dispatchers evaluate commercial truck routes against **ETA-aligned hourly weather forecasts** and **cargo-weight wind escalation rules**, complete with an interactive **0–48 hour weather corridor heatmap**.
 
 Built for the Spotter AI Full Stack Developer coding assessment.
 
@@ -248,7 +248,7 @@ npm run build
 
 ## Known Limitations & Design Assumptions
 
-- **Alternative Routes:** Routing providers do not guarantee 3 distinct corridors for every origin/destination pair. RouteShield attempts `alternatives=2` plus one toll-avoidance fallback and transparently reports the exact number of unique routes returned.
+- **Alternative Routes:** Routing providers do not guarantee 3 distinct corridors for every origin/destination pair. HaulCast attempts `alternatives=2` plus one toll-avoidance fallback and transparently reports the exact number of unique routes returned.
 - **Cargo Weight vs. Gross Vehicle Weight:** The entered `load_weight_lb` represents cargo weight used for wind-load risk escalation; it does not represent gross vehicle weight (tractor + trailer + cargo) or certify legal bridge/permit compliance.
 - **Sampled Checkpoints & Conservative Intervals:** Weather risk is evaluated at sampled checkpoints (`10/25/50` mi) using hourly forecasts, and intervals inherit the higher endpoint risk; localized microclimate hazards between checkpoints or sub-hour squalls may not be captured.
 - **Corridor Heatmap Resolution:** Heatmap points represent a sampled grid bounded to 150 points for API quota safety, not a high-resolution NWP grid.
@@ -262,4 +262,4 @@ npm run build
 - Hourly weather forecasts provided by **Open-Meteo** (`https://open-meteo.com/`).
 - Vector map tiles provided by **OpenFreeMap** & **OpenStreetMap** contributors.
 
-> **Disclaimer:** RouteShield recommendations are advisory planning aids based on hourly weather forecasts. Drivers and dispatchers remain responsible for verifying official DOT road closures, active National Weather Service warnings, vehicle weight/height restrictions, and real-time road conditions.
+> **Disclaimer:** HaulCast recommendations are advisory planning aids based on hourly weather forecasts. Drivers and dispatchers remain responsible for verifying official DOT road closures, active National Weather Service warnings, vehicle weight/height restrictions, and real-time road conditions.
