@@ -11,6 +11,9 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 ).replace(/\/+$/, '');
 
+const DEFAULT_TIMEOUT_MS = 28_000;
+const GEOCODE_TIMEOUT_MS = 12_000;
+
 export class ApiClientError extends Error {
   readonly code: string;
   readonly retryable: boolean;
@@ -22,6 +25,53 @@ export class ApiClientError extends Error {
     this.code = code;
     this.retryable = retryable;
     this.status = status;
+  }
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  networkMessage: string
+): Promise<Response> {
+  const timeoutController = new AbortController();
+  let timedOut = false;
+
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    timeoutController.abort();
+  }, timeoutMs);
+
+  const externalSignal = init.signal;
+  const onExternalAbort = () => timeoutController.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      window.clearTimeout(timer);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  try {
+    return await fetch(url, { ...init, signal: timeoutController.signal });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiClientError(
+        'The request timed out waiting for the server. Please try again.',
+        'CLIENT_TIMEOUT',
+        true,
+        504
+      );
+    }
+    if ((err as Error).name === 'AbortError') {
+      throw err;
+    }
+    throw new ApiClientError(networkMessage, 'NETWORK_ERROR', true, 0);
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -49,7 +99,12 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE_URL}/health/`, { signal });
+  const res = await fetchWithTimeout(
+    `${API_BASE_URL}/health/`,
+    { signal },
+    8_000,
+    'Unable to reach HaulCast backend health endpoint.'
+  );
   return handleResponse<HealthResponse>(res);
 }
 
@@ -58,7 +113,12 @@ export async function searchGeocode(
   signal?: AbortSignal
 ): Promise<GeocodeResponse> {
   const params = new URLSearchParams({ q: query, limit: '6' });
-  const res = await fetch(`${API_BASE_URL}/geocode/?${params.toString()}`, { signal });
+  const res = await fetchWithTimeout(
+    `${API_BASE_URL}/geocode/?${params.toString()}`,
+    { signal },
+    GEOCODE_TIMEOUT_MS,
+    'Unable to reach HaulCast location search. Check your connection.'
+  );
   return handleResponse<GeocodeResponse>(res);
 }
 
@@ -66,23 +126,17 @@ export async function analyzeRoutes(
   payload: RouteAnalyzeRequest,
   signal?: AbortSignal
 ): Promise<RouteAnalysisResponse> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE_URL}/routes/analyze/`, {
+  const res = await fetchWithTimeout(
+    `${API_BASE_URL}/routes/analyze/`,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal,
-    });
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiClientError(
-      'Unable to reach RouteShield backend. Verify your network connection and server status.',
-      'NETWORK_ERROR',
-      true,
-      0
-    );
-  }
+    },
+    DEFAULT_TIMEOUT_MS,
+    'Unable to reach HaulCast backend. Verify your network connection and server status.'
+  );
   return handleResponse<RouteAnalysisResponse>(res);
 }
 
@@ -93,23 +147,17 @@ export async function fetchCorridorForecast(
   signal?: AbortSignal
 ): Promise<CorridorForecastResponse> {
   const sendRequest = async (body: Record<string, unknown>) => {
-    let res: Response;
-    try {
-      res = await fetch(`${API_BASE_URL}/weather/corridor/`, {
+    const res = await fetchWithTimeout(
+      `${API_BASE_URL}/weather/corridor/`,
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal,
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') throw err;
-      throw new ApiClientError(
-        'Corridor forecast network request failed.',
-        'NETWORK_ERROR',
-        true,
-        0
-      );
-    }
+      },
+      DEFAULT_TIMEOUT_MS,
+      'Corridor forecast network request failed.'
+    );
     return handleResponse<CorridorForecastResponse>(res);
   };
 

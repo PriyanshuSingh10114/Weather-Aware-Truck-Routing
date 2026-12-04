@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import {
   analyzeRoutes,
   fetchCorridorForecast,
@@ -16,6 +16,7 @@ export function useBackendHealth() {
     queryKey: ['health'],
     queryFn: ({ signal }) => fetchHealth(signal),
     staleTime: 60_000,
+    refetchInterval: 60_000,
     retry: 1,
   });
 }
@@ -23,16 +24,35 @@ export function useBackendHealth() {
 export function useAnalyzeRoutesMutation() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  return useMutation<RouteAnalysisResponse, Error, RouteAnalyzeRequest>({
+  const mutation = useMutation<RouteAnalysisResponse, Error, RouteAnalyzeRequest>({
     mutationFn: async (request) => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
       const controller = new AbortController();
       abortControllerRef.current = controller;
-      return analyzeRoutes(request, controller.signal);
+      try {
+        return await analyzeRoutes(request, controller.signal);
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+      }
     },
   });
+
+  const abortAndReset = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    mutation.reset();
+  }, [mutation]);
+
+  return {
+    ...mutation,
+    abortAndReset,
+  };
 }
 
 export function useCorridorForecastQuery(

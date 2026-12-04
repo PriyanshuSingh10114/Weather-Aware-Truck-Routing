@@ -1,4 +1,4 @@
-import { Info, Monitor, Moon, Sun, X } from 'lucide-react';
+import { Info, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import type { ThemePreference } from '../../utils/theme';
@@ -9,6 +9,7 @@ interface TopNavProps {
   health?: HealthResponse;
   healthLoading?: boolean;
   healthError?: boolean;
+  onResetApp?: () => void;
 }
 
 const THEME_OPTIONS: {
@@ -16,12 +17,11 @@ const THEME_OPTIONS: {
   label: string;
   Icon: typeof Sun;
 }[] = [
-  { value: 'light', label: 'Light theme', Icon: Sun },
-  { value: 'dark', label: 'Dark theme', Icon: Moon },
-  { value: 'system', label: 'System theme', Icon: Monitor },
+  { value: 'light', label: 'Light mode', Icon: Sun },
+  { value: 'dark', label: 'Dark mode', Icon: Moon },
 ];
 
-export function TopNav({ health, healthLoading, healthError }: TopNavProps) {
+export function TopNav({ health, healthLoading, healthError, onResetApp }: TopNavProps) {
   const { preference, setPreference } = useTheme();
   const [showInfo, setShowInfo] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -64,12 +64,18 @@ export function TopNav({ health, healthLoading, healthError }: TopNavProps) {
 
   return (
     <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-hc-border bg-hc-surface px-4 sm:px-6">
-      <div className="flex items-center gap-3">
-        <HaulCastLogo className="h-9 w-9 shrink-0" />
+      <button
+        type="button"
+        onClick={onResetApp}
+        aria-label="HaulCast home — reset trip planner"
+        title="Reset HaulCast to initial state"
+        className="group flex items-center gap-3 rounded-xl px-1 py-1 text-left transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-hc-accent/40"
+      >
+        <HaulCastLogo className="h-9 w-9 shrink-0 transition-transform group-hover:scale-[1.03]" />
         <span className="text-[21px] font-extrabold tracking-[-0.03em] text-hc-text">
           haulcast
         </span>
-      </div>
+      </button>
 
       <div ref={popoverRef} className="relative flex items-center gap-2">
         <div

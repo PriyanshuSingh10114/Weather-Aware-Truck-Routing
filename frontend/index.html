@@ -18,16 +18,23 @@
         try {
           var key = 'haulcast-theme';
           var stored = localStorage.getItem(key);
-          var pref = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
-          var isDark =
-            pref === 'dark' ||
-            (pref === 'system' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var systemDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved;
+          if (stored === 'light' || stored === 'dark') {
+            resolved = stored;
+          } else {
+            resolved = systemDark ? 'dark' : 'light';
+            if (stored === 'system') {
+              localStorage.setItem(key, resolved);
+            }
+          }
+          var isDark = resolved === 'dark';
           var root = document.documentElement;
           root.classList.toggle('dark', isDark);
-          root.dataset.theme = isDark ? 'dark' : 'light';
-          root.style.colorScheme = isDark ? 'dark' : 'light';
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
         } catch (e) {}
       })();
     </script>

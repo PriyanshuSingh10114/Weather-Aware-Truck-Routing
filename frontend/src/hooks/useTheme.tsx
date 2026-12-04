@@ -12,8 +12,6 @@ import {
   type ThemePreference,
   applyThemeToDom,
   getStoredThemePreference,
-  getSystemTheme,
-  resolveTheme,
   THEME_STORAGE_KEY,
 } from '../utils/theme';
 
@@ -24,7 +22,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  preference: 'system',
+  preference: 'light',
   resolvedTheme: 'light',
   setPreference: () => {},
 });
@@ -33,9 +31,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(() =>
     getStoredThemePreference()
   );
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
 
-  const resolvedTheme = resolveTheme(preference, systemTheme);
+  const resolvedTheme: ResolvedTheme = preference;
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
@@ -44,23 +41,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore storage errors
     }
-    const nextResolved = resolveTheme(next, getSystemTheme());
-    applyThemeToDom(nextResolved);
+    applyThemeToDom(next);
   }, []);
 
   useEffect(() => {
     applyThemeToDom(resolvedTheme);
   }, [resolvedTheme]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? 'dark' : 'light');
-    };
-    mq.addEventListener('change', handleChange);
-    return () => mq.removeEventListener('change', handleChange);
-  }, []);
 
   const value = useMemo(
     () => ({ preference, resolvedTheme, setPreference }),

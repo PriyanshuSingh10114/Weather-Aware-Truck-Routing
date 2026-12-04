@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Clock,
@@ -6,7 +7,7 @@ import {
   ShieldAlert,
   Wind,
 } from 'lucide-react';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TopNav } from './components/layout/TopNav';
 import { MapErrorBoundary } from './components/map/MapErrorBoundary';
 import { CheckpointDetailsPanel } from './components/routes/CheckpointDetailsPanel';
@@ -29,9 +30,42 @@ const RouteMap = lazy(() =>
   import('./components/map/RouteMap').then((mod) => ({ default: mod.RouteMap }))
 );
 
+function RouteSkeletonCard() {
+  return (
+    <div className="rounded-xl border border-hc-border bg-hc-surface p-3.5 shadow-panel">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="h-2.5 w-2.5 animate-pulse rounded-full bg-hc-elevated" />
+          <div className="h-4 w-16 animate-pulse rounded bg-hc-elevated" />
+          <div className="h-4 w-20 animate-pulse rounded-full bg-hc-elevated" />
+        </div>
+        <div className="h-3 w-14 animate-pulse rounded bg-hc-elevated" />
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="space-y-1">
+          <div className="h-2.5 w-12 animate-pulse rounded bg-hc-elevated" />
+          <div className="h-5 w-14 animate-pulse rounded bg-hc-elevated" />
+        </div>
+        <div className="space-y-1">
+          <div className="h-2.5 w-12 animate-pulse rounded bg-hc-elevated" />
+          <div className="h-5 w-12 animate-pulse rounded bg-hc-elevated" />
+        </div>
+        <div className="space-y-1">
+          <div className="h-2.5 w-16 animate-pulse rounded bg-hc-elevated" />
+          <div className="h-4 w-24 animate-pulse rounded bg-hc-elevated" />
+        </div>
+      </div>
+      <div className="mt-3 h-9 animate-pulse rounded-lg bg-hc-elevated/80" />
+      <div className="mt-2.5 h-2 animate-pulse rounded-full bg-hc-elevated" />
+    </div>
+  );
+}
+
 export function Dashboard() {
+  const queryClient = useQueryClient();
   const { data: health, isLoading: healthLoading, isError: healthError } = useBackendHealth();
   const analyzeMutation = useAnalyzeRoutesMutation();
+  const { abortAndReset, mutate, isPending } = analyzeMutation;
 
   const [activeAnalysis, setActiveAnalysis] = useState<RouteAnalysisResponse | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
@@ -40,6 +74,12 @@ export function Dashboard() {
   const [forecastHour, setForecastHour] = useState(0);
   const [isShowingStaleResults, setIsShowingStaleResults] = useState(false);
   const [isFormExpanded, setIsFormExpanded] = useState(true);
+  const [locationFlags, setLocationFlags] = useState({ hasOrigin: false, hasDestination: false });
+  const [formResetKey, setFormResetKey] = useState(0);
+  const [mapResetKey, setMapResetKey] = useState(0);
+
+  const sidebarScrollRef = useRef<HTMLDivElement>(null);
+  const requestEpochRef = useRef(0);
 
   const fallbackPolylines = useMemo(
     () => activeAnalysis?.routes.map((r) => r.geometry.coordinates) ?? undefined,
@@ -63,6 +103,9 @@ export function Dashboard() {
       setForecastHour(0);
       setIsShowingStaleResults(false);
       setIsFormExpanded(false);
+      if (sidebarScrollRef.current) {
+        sidebarScrollRef.current.scrollTop = 0;
+      }
     }
   }, [analyzeMutation.isSuccess, analyzeMutation.data]);
 
@@ -73,9 +116,42 @@ export function Dashboard() {
   }, [analyzeMutation.isError, activeAnalysis]);
 
   const handleSubmitTrip = (request: RouteAnalyzeRequest, resolvedTz: string) => {
+    if (isPending) return;
+    const submitEpoch = ++requestEpochRef.current;
     setOriginTimezone(resolvedTz);
-    analyzeMutation.mutate(request);
+    mutate(request, {
+      onSuccess: (next) => {
+        if (requestEpochRef.current !== submitEpoch) return;
+        setOriginTimezone(next.origin.timezone || resolvedTz);
+      },
+    });
   };
+
+  const handleResetApp = useCallback(() => {
+    requestEpochRef.current += 1;
+    abortAndReset();
+    void queryClient.cancelQueries({ queryKey: ['corridor-forecast'] });
+    setActiveAnalysis(null);
+    setSelectedRouteId(null);
+    setFocusedCheckpoint(null);
+    setOriginTimezone(getBrowserTimezone());
+    setForecastHour(0);
+    setIsShowingStaleResults(false);
+    setIsFormExpanded(true);
+    setLocationFlags({ hasOrigin: false, hasDestination: false });
+    setFormResetKey((k) => k + 1);
+    setMapResetKey((k) => k + 1);
+    if (sidebarScrollRef.current) {
+      sidebarScrollRef.current.scrollTop = 0;
+    }
+  }, [abortAndReset, queryClient]);
+
+  const handleLocationsStateChange = useCallback(
+    (state: { hasOrigin: boolean; hasDestination: boolean }) => {
+      setLocationFlags(state);
+    },
+    []
+  );
 
   const selectedRoute = useMemo(() => {
     if (!activeAnalysis) return null;
@@ -86,27 +162,36 @@ export function Dashboard() {
     );
   }, [activeAnalysis, selectedRouteId]);
 
-  const shouldCollapseForm = Boolean(
-    activeAnalysis && !isFormExpanded && !analyzeMutation.isPending
-  );
+  const shouldCollapseForm = Boolean(activeAnalysis && !isFormExpanded && !isPending);
 
   return (
     <div className="flex min-h-screen flex-col bg-hc-bg text-hc-text lg:h-screen lg:overflow-hidden">
-      <TopNav health={health} healthLoading={healthLoading} healthError={healthError} />
+      <TopNav
+        health={health}
+        healthLoading={healthLoading}
+        healthError={healthError}
+        onResetApp={handleResetApp}
+      />
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         {/* Left Route Planning & Comparison Sidebar (400-416px desktop, 24px padding) */}
         <aside className="flex w-full shrink-0 flex-col border-b border-hc-border bg-hc-surface lg:min-h-0 lg:w-[400px] lg:border-b-0 lg:border-r xl:w-[416px]">
-          <div className="hc-scroll flex-1 space-y-4 p-6 lg:overflow-y-auto">
+          <div
+            ref={sidebarScrollRef}
+            style={{ overflowAnchor: 'none' }}
+            className="hc-scroll flex-1 space-y-4 p-6 lg:overflow-y-auto"
+          >
             <TripPlanningForm
+              key={formResetKey}
               onSubmitTrip={handleSubmitTrip}
-              isSubmitting={analyzeMutation.isPending}
+              isSubmitting={isPending}
               isCollapsed={shouldCollapseForm}
               onExpand={() => setIsFormExpanded(true)}
+              onLocationsStateChange={handleLocationsStateChange}
             />
 
-            {/* Loading Progress & Structural Skeleton */}
-            {analyzeMutation.isPending && (
+            {/* Loading Progress & Realistic Route Card Skeletons */}
+            {isPending && (
               <div role="status" className="space-y-3">
                 <div className="flex items-start gap-3 rounded-xl border border-hc-accent/30 bg-hc-accent-soft p-4 text-xs">
                   <Loader2
@@ -125,8 +210,8 @@ export function Dashboard() {
 
                 {!activeAnalysis && (
                   <div className="space-y-2.5" aria-hidden="true">
-                    <div className="h-24 animate-pulse rounded-xl border border-hc-border bg-hc-elevated/80" />
-                    <div className="h-24 animate-pulse rounded-xl border border-hc-border bg-hc-elevated/60" />
+                    <RouteSkeletonCard />
+                    <RouteSkeletonCard />
                   </div>
                 )}
               </div>
@@ -194,7 +279,7 @@ export function Dashboard() {
                 </div>
               </div>
             ) : (
-              !analyzeMutation.isPending && (
+              !isPending && (
                 <div className="border-t border-hc-border pt-4">
                   <div className="space-y-2 text-xs text-hc-muted">
                     <div className="flex items-center gap-2.5">
@@ -243,6 +328,7 @@ export function Dashboard() {
                   focusedCheckpoint={focusedCheckpoint}
                   onSelectCheckpoint={setFocusedCheckpoint}
                   originTimezone={originTimezone}
+                  resetKey={mapResetKey}
                 />
               </Suspense>
             </MapErrorBoundary>
@@ -251,6 +337,9 @@ export function Dashboard() {
           <ForecastTimeline
             corridorData={corridorQuery.data}
             isLoading={corridorQuery.isFetching}
+            isAnalysisLoading={isPending}
+            hasOrigin={locationFlags.hasOrigin}
+            hasDestination={locationFlags.hasDestination}
             error={corridorQuery.error}
             onRetry={() => corridorQuery.refetch()}
             hourOffset={forecastHour}
@@ -260,6 +349,7 @@ export function Dashboard() {
 
           {selectedRoute && (
             <CheckpointDetailsPanel
+              analysisId={activeAnalysis?.analysis_id}
               route={selectedRoute}
               originTimezone={originTimezone}
               focusedCheckpointId={focusedCheckpoint?.id ?? null}

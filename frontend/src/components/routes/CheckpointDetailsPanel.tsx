@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronUp, CloudRain, CloudSnow, Search, Wind } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AnalyzedRoute, RiskSlug, RouteCheckpoint } from '../../types/routing';
 import { formatTimestampInZone, formatUtcTimestamp } from '../../utils/datetime';
 import { formatMiles } from '../../utils/formatters';
 import { RiskBadge } from '../ui/RiskBadge';
 
 interface CheckpointDetailsPanelProps {
+  analysisId?: string;
   route: AnalyzedRoute;
   originTimezone: string;
   focusedCheckpointId: string | null;
@@ -18,6 +19,7 @@ const ELEVATED_RISKS = new Set<RiskSlug>(['moderate', 'high', 'severe', 'no_trav
 const HIGH_PLUS_RISKS = new Set<RiskSlug>(['high', 'severe', 'no_travel']);
 
 export function CheckpointDetailsPanel({
+  analysisId,
   route,
   originTimezone,
   focusedCheckpointId,
@@ -26,6 +28,11 @@ export function CheckpointDetailsPanel({
   const [isExpanded, setIsExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
+
+  useEffect(() => {
+    setSearchQuery('');
+    setRiskFilter('all');
+  }, [analysisId]);
 
   const filteredCheckpoints = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

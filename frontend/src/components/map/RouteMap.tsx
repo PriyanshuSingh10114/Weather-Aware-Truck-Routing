@@ -41,6 +41,7 @@ interface RouteMapProps {
   focusedCheckpoint: RouteCheckpoint | null;
   onSelectCheckpoint: (checkpoint: RouteCheckpoint | null) => void;
   originTimezone: string;
+  resetKey?: number;
 }
 
 type MapStatus = 'loading' | 'ready' | 'error' | 'offline';
@@ -122,6 +123,7 @@ export function RouteMap({
   focusedCheckpoint,
   onSelectCheckpoint,
   originTimezone,
+  resetKey = 0,
 }: RouteMapProps) {
   const { resolvedTheme } = useTheme();
 
@@ -596,6 +598,24 @@ export function RouteMap({
     syncRoutesToMap(map, resolvedTheme);
   }, [analysis, selectedRouteId, focusedCheckpoint, mapReady, resolvedTheme, syncRoutesToMap]);
 
+  // Reset map viewport and layer toggles explicitly when application resets to home
+  useEffect(() => {
+    if (resetKey <= 0) return;
+    lastFittedAnalysisIdRef.current = null;
+    hasInitialBoundsRef.current = true;
+    setShowHeatmap(true);
+    setShowCheckpoints(true);
+    popupRef.current?.remove();
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    syncRoutesToMap(map, resolvedThemeRef.current);
+    syncCorridorToMap(map);
+    map.fitBounds(US_CONTINENTAL_BOUNDS, {
+      padding: { top: 28, bottom: 28, left: 28, right: 28 },
+      duration: 500,
+    });
+  }, [resetKey, mapReady, syncRoutesToMap, syncCorridorToMap]);
+
   // Sync corridor heatmap data smoothly without touching viewport
   useEffect(() => {
     const map = mapRef.current;
@@ -752,8 +772,8 @@ export function RouteMap({
             type="button"
             disabled={!analysis}
             onClick={fitAllRoutes}
-            aria-label="Fit all routes"
-            title="Fit all routes"
+            aria-label={analysis ? 'Fit all routes' : 'Fit all routes — analyze a trip first'}
+            title={analysis ? 'Fit all routes' : 'Analyze a trip first to frame routes'}
             className="flex h-9 w-9 items-center justify-center text-hc-muted transition hover:bg-hc-elevated hover:text-hc-text disabled:cursor-not-allowed disabled:opacity-35"
           >
             <LocateFixed className="h-4 w-4" aria-hidden="true" />

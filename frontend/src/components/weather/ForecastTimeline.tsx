@@ -14,6 +14,9 @@ import { formatTimestampInZone, formatUtcTimestamp } from '../../utils/datetime'
 interface ForecastTimelineProps {
   corridorData?: CorridorForecastResponse;
   isLoading: boolean;
+  isAnalysisLoading?: boolean;
+  hasOrigin?: boolean;
+  hasDestination?: boolean;
   error: Error | null;
   onRetry: () => void;
   hourOffset: number;
@@ -26,6 +29,9 @@ const HOUR_TICKS = [0, 12, 24, 36, 48] as const;
 export function ForecastTimeline({
   corridorData,
   isLoading,
+  isAnalysisLoading = false,
+  hasOrigin = false,
+  hasDestination = false,
   error,
   onRetry,
   hourOffset,
@@ -42,14 +48,35 @@ export function ForecastTimeline({
 
   useEffect(() => {
     if (!isPlaying || !corridorData) return;
+    if (hourOffset >= maxHour) {
+      setIsPlaying(false);
+      return;
+    }
     const timer = window.setInterval(() => {
-      onChangeHour(hourOffset >= maxHour ? 0 : hourOffset + 1);
+      const next = hourOffset + 1;
+      onChangeHour(Math.min(maxHour, next));
+      if (next >= maxHour) {
+        setIsPlaying(false);
+      }
     }, 650);
     return () => window.clearInterval(timer);
   }, [isPlaying, hourOffset, maxHour, corridorData, onChangeHour]);
 
   const currentIso = corridorData?.timestamps_utc[hourOffset];
   const progressPct = maxHour > 0 ? Math.min(100, Math.max(0, (hourOffset / maxHour) * 100)) : 0;
+
+  let idleGuidance = 'Select your origin to start planning a trip.';
+  if (hasOrigin && !hasDestination) {
+    idleGuidance = 'Choose your destination to continue.';
+  } else if (hasOrigin && hasDestination) {
+    idleGuidance = 'Analyze your routes to unlock the 48-hour forecast.';
+  }
+
+  const playbackDisabledReason = !corridorData
+    ? 'Analyze routes to enable forecast playback'
+    : isLoading
+      ? 'Loading forecast timeline...'
+      : undefined;
 
   return (
     <section
@@ -63,23 +90,40 @@ export function ForecastTimeline({
             <span>Forecast explorer</span>
           </span>
 
-          <span className="rounded-md bg-hc-elevated px-1.5 py-0.5 text-[11px] font-semibold text-hc-muted tabular-nums">
+          <span
+            className="rounded-md bg-hc-elevated px-1.5 py-0.5 text-[11px] font-semibold text-hc-muted tabular-nums"
+            title="Corridor heatmap window anchored to latest Open-Meteo hourly forecast release; route card rankings are fixed to checkpoint ETAs"
+          >
             0–48h
           </span>
 
-          {isLoading ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-hc-accent/30 bg-hc-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-hc-accent">
+          {isAnalysisLoading ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1.5 rounded-full border border-hc-accent/30 bg-hc-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-hc-accent"
+            >
               <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-              <span>Loading 48h corridor grid...</span>
+              <span>Preparing your route weather forecast...</span>
+            </span>
+          ) : isLoading ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1.5 rounded-full border border-hc-accent/30 bg-hc-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-hc-accent"
+            >
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+              <span>Loading hourly weather conditions...</span>
             </span>
           ) : error ? (
-            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] text-red-700 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300">
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] text-red-700 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300"
+            >
               <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{error.message || 'Corridor forecast unavailable.'}</span>
+              <span>Unable to load the weather forecast.</span>
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1 font-semibold underline hover:opacity-80"
+                className="inline-flex items-center gap-1 font-semibold underline hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-red-400/50 rounded"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 Retry
@@ -87,7 +131,7 @@ export function ForecastTimeline({
             </div>
           ) : corridorData ? (
             <span className="hidden text-xs text-hc-muted sm:inline">
-              Map preview · route rankings fixed to checkpoint ETAs
+              Explore weather conditions over the next 48 hours.
             </span>
           ) : null}
         </div>
@@ -106,9 +150,7 @@ export function ForecastTimeline({
               </span>
             </div>
           ) : (
-            <span className="text-xs text-hc-muted">
-              Select a route pair to explore 48-hour forecast shifts
-            </span>
+            <span className="text-xs text-hc-muted">{idleGuidance}</span>
           )}
         </div>
       </div>
@@ -118,8 +160,16 @@ export function ForecastTimeline({
           <button
             type="button"
             disabled={!corridorData || isLoading}
-            onClick={() => setIsPlaying((p) => !p)}
+            onClick={() => {
+              if (hourOffset >= maxHour) {
+                onChangeHour(0);
+                setIsPlaying(true);
+              } else {
+                setIsPlaying((p) => !p);
+              }
+            }}
             aria-label={isPlaying ? 'Pause forecast playback' : 'Play forecast playback'}
+            title={playbackDisabledReason || (isPlaying ? 'Pause forecast playback' : 'Play forecast playback')}
             className={`flex h-9 w-9 items-center justify-center rounded-lg border transition focus:outline-none focus:ring-2 focus:ring-hc-accent/30 disabled:cursor-not-allowed disabled:opacity-40 ${
               isPlaying
                 ? 'border-hc-accent bg-hc-accent-soft text-hc-accent'
@@ -140,6 +190,7 @@ export function ForecastTimeline({
               onChangeHour(0);
             }}
             aria-label="Reset timeline to hour 0"
+            title={playbackDisabledReason || (hourOffset === 0 ? 'Already at forecast hour 0' : 'Reset timeline to hour 0')}
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-hc-border bg-hc-surface text-hc-muted transition hover:border-hc-border-strong hover:bg-hc-elevated hover:text-hc-text focus:outline-none focus:ring-2 focus:ring-hc-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -155,6 +206,7 @@ export function ForecastTimeline({
             value={hourOffset}
             disabled={!corridorData}
             aria-label="Forecast hour offset from 0 to 48 hours"
+            title={playbackDisabledReason || `Hour offset +${hourOffset}h`}
             style={{
               background: corridorData
                 ? `linear-gradient(to right, var(--hc-accent) 0%, var(--hc-accent) ${progressPct}%, var(--hc-border) ${progressPct}%, var(--hc-border) 100%)`
@@ -167,7 +219,12 @@ export function ForecastTimeline({
             onKeyDown={(e) => {
               if (e.key === ' ' && corridorData) {
                 e.preventDefault();
-                setIsPlaying((p) => !p);
+                if (hourOffset >= maxHour) {
+                  onChangeHour(0);
+                  setIsPlaying(true);
+                } else {
+                  setIsPlaying((p) => !p);
+                }
               }
             }}
             className="hc-slider w-full"
@@ -205,7 +262,8 @@ export function ForecastTimeline({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-hc-muted">
           <span>
             {corridorData.coverage.point_count} sampled points (±
-            {corridorData.coverage.corridor_half_width_miles} mi corridor)
+            {corridorData.coverage.corridor_half_width_miles} mi corridor) · anchored to{' '}
+            {formatTimestampInZone(corridorData.forecast_reference_time_utc, originTimezone)}
           </span>
           <span className="tabular-nums">
             {corridorData.coverage.coverage_percent.toFixed(0)}% Open-Meteo coverage

@@ -1,26 +1,27 @@
-export type ThemePreference = 'light' | 'dark' | 'system';
+export type ThemePreference = 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'haulcast-theme';
-
-export function getStoredThemePreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'system';
-  try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return 'system';
-}
 
 export function getSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined' || !window.matchMedia) return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-export function resolveTheme(pref: ThemePreference, systemTheme: ResolvedTheme): ResolvedTheme {
-  return pref === 'system' ? systemTheme : pref;
+export function getStoredThemePreference(): ResolvedTheme {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'light' || raw === 'dark') return raw;
+    if (raw === 'system') {
+      const migrated = getSystemTheme();
+      window.localStorage.setItem(THEME_STORAGE_KEY, migrated);
+      return migrated;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return getSystemTheme();
 }
 
 export function applyThemeToDom(resolved: ResolvedTheme) {
