@@ -15,7 +15,7 @@ ProviderId = Literal["tomtom", "here"]
 
 def resolve_provider_id() -> ProviderId:
     """Resolve active routing/geocoding provider from ROUTING_PROVIDER and configured keys."""
-    configured = str(getattr(settings, "ROUTING_PROVIDER", "auto")).strip().lower()
+    configured = str(getattr(settings, "ROUTING_PROVIDER", "tomtom")).strip().lower()
     if configured in {"tomtom", "here"}:
         return configured  # type: ignore[return-value]
 

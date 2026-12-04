@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import math
+import time
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
@@ -59,8 +61,9 @@ def _map_tomtom_http_error(response: httpx.Response, *, service: str) -> None:
         detail = ""
         try:
             payload = response.json()
-            err = payload.get("detailedError") or payload.get("errorText") or payload
-            detail = str(err)
+            if isinstance(payload, dict):
+                err = payload.get("detailedError") or payload.get("errorText") or payload
+                detail = str(err)
         except ValueError:
             detail = ""
         if service == "Routing" and (
@@ -84,6 +87,74 @@ def _map_tomtom_http_error(response: httpx.Response, *, service: str) -> None:
         f"TomTom {service} returned an unexpected response ({status_code}).",
         retryable=False,
     )
+
+
+def _request_tomtom_json(
+    *,
+    url: str,
+    params: dict[str, Any],
+    service: str,
+    timeout: float,
+    client: httpx.Client | None,
+    max_attempts: int = 2,
+) -> dict[str, Any]:
+    """Execute GET against TomTom API with connection pooling and bounded retries on transient errors."""
+    close_after = False
+    active_client = client
+    if active_client is None:
+        active_client = httpx.Client(
+            timeout=timeout,
+            limits=httpx.Limits(max_connections=8, max_keepalive_connections=4),
+        )
+        close_after = True
+
+    response: httpx.Response | None = None
+    try:
+        for attempt in range(max_attempts):
+            try:
+                response = active_client.get(url, params=params)
+            except httpx.TimeoutException as exc:
+                if attempt < max_attempts - 1:
+                    time.sleep(0.25 * (attempt + 1))
+                    continue
+                raise ProviderTimeoutError(
+                    f"TomTom {service} request timed out. Please try again."
+                ) from exc
+            except httpx.RequestError as exc:
+                if attempt < max_attempts - 1:
+                    time.sleep(0.25 * (attempt + 1))
+                    continue
+                logger.warning("TomTom %s network error: %s", service, type(exc).__name__)
+                raise RoutingProviderError(
+                    f"Unable to reach TomTom {service} provider."
+                ) from exc
+
+            if response.status_code >= 500 and attempt < max_attempts - 1:
+                time.sleep(0.25 * (attempt + 1))
+                continue
+            break
+    finally:
+        if close_after:
+            active_client.close()
+
+    if response is None:
+        raise RoutingProviderError(f"TomTom {service} request failed.")
+
+    if response.status_code >= 400:
+        _map_tomtom_http_error(response, service=service)
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise RoutingProviderError(
+            f"Invalid JSON received from TomTom {service} provider."
+        ) from exc
+
+    if not isinstance(payload, dict):
+        raise RoutingProviderError(
+            f"Unexpected payload structure from TomTom {service} provider."
+        )
+    return payload
 
 
 def _format_utc_offset(iana_id: str | None) -> str | None:
@@ -152,19 +223,35 @@ def _resolve_timezones_from_open_meteo(
     return resolved
 
 
-def _parse_tomtom_search_items(results: list[dict[str, Any]]) -> list[GeocodingCandidate]:
+def _safe_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return num
+
+
+def _parse_tomtom_search_items(results: Any) -> list[GeocodingCandidate]:
+    if not isinstance(results, list):
+        return []
     candidates: list[GeocodingCandidate] = []
     seen_ids: set[str] = set()
     for item in results:
+        if not isinstance(item, dict):
+            continue
         position = item.get("position")
         if not isinstance(position, dict):
             continue
-        lat = position.get("lat")
-        lng = position.get("lon")
-        if lat is None or lng is None:
+        lat = _safe_float(position.get("lat"))
+        lng = _safe_float(position.get("lon"))
+        if lat is None or lng is None or not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
             continue
 
-        item_id = str(item.get("id") or f"{float(lat):.5f},{float(lng):.5f}")
+        item_id = str(item.get("id") or f"{lat:.5f},{lng:.5f}")
         if item_id in seen_ids:
             continue
         seen_ids.add(item_id)
@@ -187,13 +274,14 @@ def _parse_tomtom_search_items(results: list[dict[str, Any]]) -> list[GeocodingC
             label = f"{label}, {country_code}"
 
         tz_obj = item.get("timeZone") if isinstance(item.get("timeZone"), dict) else {}
-        iana_id = tz_obj.get("ianaId")
+        raw_iana = tz_obj.get("ianaId")
+        iana_id = str(raw_iana) if isinstance(raw_iana, str) and raw_iana.strip() else None
         candidates.append(
             GeocodingCandidate(
                 id=item_id,
                 label=label,
-                latitude=float(lat),
-                longitude=float(lng),
+                latitude=lat,
+                longitude=lng,
                 timezone=iana_id,
                 utc_offset=_format_utc_offset(iana_id),
                 country_code=str(country_code) if country_code else None,
@@ -230,40 +318,19 @@ class TomTomGeocodingProvider(GeocodingProvider):
             "timeZone": "iana",
         }
 
-        close_after = False
-        client = self._client
-        if client is None:
-            client = httpx.Client(timeout=self._timeout)
-            close_after = True
+        payload = _request_tomtom_json(
+            url=url,
+            params=params,
+            service="Geocoding",
+            timeout=self._timeout,
+            client=self._client,
+            max_attempts=2,
+        )
 
-        try:
-            response = client.get(url, params=params)
-        except httpx.TimeoutException as exc:
-            raise ProviderTimeoutError(
-                "Geocoding request timed out. Please try again."
-            ) from exc
-        except httpx.RequestError as exc:
-            logger.warning("TomTom geocoding network error: %s", type(exc).__name__)
-            raise RoutingProviderError("Unable to reach geocoding provider.") from exc
-        finally:
-            if close_after:
-                client.close()
-
-        if response.status_code >= 400:
-            _map_tomtom_http_error(response, service="Geocoding")
-
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise RoutingProviderError("Invalid JSON from geocoding provider.") from exc
-
-        if not isinstance(payload, dict):
-            raise RoutingProviderError("Unexpected payload structure from geocoding provider.")
-
-        candidates = _parse_tomtom_search_items(payload.get("results") or [])[:limit]
+        candidates = _parse_tomtom_search_items(payload.get("results"))[:limit]
 
         # Enrich missing IANA timezones only when running live (not with injected mock client)
-        if self._client is None:
+        if self._client is None and candidates:
             missing_coords = [
                 (c.latitude, c.longitude) for c in candidates if not c.timezone
             ]
@@ -291,7 +358,7 @@ class TomTomGeocodingProvider(GeocodingProvider):
 
 
 def _build_spans_from_instructions(
-    instructions: list[dict[str, Any]],
+    instructions: list[Any],
     *,
     num_coords: int,
     total_length_meters: float,
@@ -306,14 +373,16 @@ def _build_spans_from_instructions(
         if not isinstance(inst, dict):
             continue
         p_idx = inst.get("pointIndex")
-        t_sec = inst.get("travelTimeInSeconds")
-        r_off = inst.get("routeOffsetInMeters")
-        if p_idx is None or t_sec is None:
+        t_sec = _safe_float(inst.get("travelTimeInSeconds"))
+        r_off = _safe_float(inst.get("routeOffsetInMeters"))
+        if p_idx is None or isinstance(p_idx, bool) or t_sec is None or t_sec < 0:
             continue
-        idx_int = max(0, min(num_coords - 1, int(p_idx)))
-        t_float = max(0.0, float(t_sec))
-        d_float = max(0.0, float(r_off)) if r_off is not None else 0.0
-        valid_pts.append((idx_int, d_float, t_float))
+        try:
+            idx_int = max(0, min(num_coords - 1, int(p_idx)))
+        except (TypeError, ValueError):
+            continue
+        d_float = max(0.0, r_off) if r_off is not None else 0.0
+        valid_pts.append((idx_int, d_float, t_sec))
 
     if len(valid_pts) < 2:
         return ()
@@ -321,7 +390,6 @@ def _build_spans_from_instructions(
     valid_pts.sort(key=lambda item: (item[0], item[2]))
     spans: list[RouteSpan] = []
 
-    # Anchor start at vertex 0 if first instruction occurs later
     if valid_pts[0][0] > 0:
         spans.append(
             RouteSpan(
@@ -344,7 +412,6 @@ def _build_spans_from_instructions(
             )
         )
 
-    # Close tail from final instruction to end of route
     last_idx, last_dist, last_time = valid_pts[-1]
     if last_idx < num_coords - 1:
         spans.append(
@@ -358,39 +425,53 @@ def _build_spans_from_instructions(
     return tuple(spans)
 
 
+def _extract_coords(raw_pts: Any) -> tuple[tuple[float, float], ...]:
+    if not isinstance(raw_pts, list):
+        return ()
+    coords: list[tuple[float, float]] = []
+    for pt in raw_pts:
+        if not isinstance(pt, dict):
+            continue
+        lat = _safe_float(pt.get("latitude"))
+        lng = _safe_float(pt.get("longitude"))
+        if lat is None or lng is None:
+            continue
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+            continue
+        coords.append((lat, lng))
+    return tuple(coords)
+
+
 def _normalize_tomtom_route(
-    route_data: dict[str, Any],
+    route_data: Any,
     *,
     strategy: str,
     route_index: int,
 ) -> NormalizedRoute | None:
-    raw_legs = route_data.get("legs") or []
-    summary = route_data.get("summary") or {}
+    if not isinstance(route_data, dict):
+        return None
+    raw_legs = route_data.get("legs")
+    summary = route_data.get("summary") if isinstance(route_data.get("summary"), dict) else {}
     guidance = route_data.get("guidance") if isinstance(route_data.get("guidance"), dict) else {}
-    instructions = guidance.get("instructions") or []
+    raw_instructions = guidance.get("instructions")
+    instructions = raw_instructions if isinstance(raw_instructions, list) else []
 
     sections: list[RouteSection] = []
-    total_length = float(summary.get("lengthInMeters") or 0.0)
-    total_duration = float(summary.get("travelTimeInSeconds") or 0.0)
+    total_length = max(0.0, _safe_float(summary.get("lengthInMeters")) or 0.0)
+    total_duration = max(0.0, _safe_float(summary.get("travelTimeInSeconds")) or 0.0)
 
-    # Extract coordinates from each leg (or root points fallback)
-    if raw_legs:
+    if isinstance(raw_legs, list) and raw_legs:
         leg_start_global_idx = 0
         for leg_idx, leg in enumerate(raw_legs):
-            raw_pts = leg.get("points") or []
-            coords = tuple(
-                (float(pt["latitude"]), float(pt["longitude"]))
-                for pt in raw_pts
-                if isinstance(pt, dict)
-                and pt.get("latitude") is not None
-                and pt.get("longitude") is not None
-            )
+            if not isinstance(leg, dict):
+                continue
+            coords = _extract_coords(leg.get("points"))
             if len(coords) < 2:
                 continue
 
-            leg_summary = leg.get("summary") or {}
-            leg_len = float(leg_summary.get("lengthInMeters") or total_length or 0.0)
-            leg_dur = float(leg_summary.get("travelTimeInSeconds") or total_duration or 0.0)
+            leg_summary = leg.get("summary") if isinstance(leg.get("summary"), dict) else {}
+            leg_len = max(0.0, _safe_float(leg_summary.get("lengthInMeters")) or total_length or 0.0)
+            leg_dur = max(0.0, _safe_float(leg_summary.get("travelTimeInSeconds")) or total_duration or 0.0)
 
             spans: tuple[RouteSpan, ...] = ()
             if len(raw_legs) == 1 and instructions:
@@ -401,14 +482,21 @@ def _normalize_tomtom_route(
                     total_duration_seconds=leg_dur,
                 )
             elif instructions:
-                # Filter instructions belonging to this leg's point index window
                 leg_end_global_idx = leg_start_global_idx + len(coords) - 1
                 local_insts = []
                 for inst in instructions:
+                    if not isinstance(inst, dict):
+                        continue
                     p_idx = inst.get("pointIndex")
-                    if p_idx is not None and leg_start_global_idx <= int(p_idx) <= leg_end_global_idx:
+                    if p_idx is None or isinstance(p_idx, bool):
+                        continue
+                    try:
+                        p_int = int(p_idx)
+                    except (TypeError, ValueError):
+                        continue
+                    if leg_start_global_idx <= p_int <= leg_end_global_idx:
                         cloned = dict(inst)
-                        cloned["pointIndex"] = int(p_idx) - leg_start_global_idx
+                        cloned["pointIndex"] = p_int - leg_start_global_idx
                         local_insts.append(cloned)
                 spans = _build_spans_from_instructions(
                     local_insts,
@@ -429,14 +517,7 @@ def _normalize_tomtom_route(
                 )
             )
     else:
-        raw_pts = route_data.get("points") or []
-        coords = tuple(
-            (float(pt["latitude"]), float(pt["longitude"]))
-            for pt in raw_pts
-            if isinstance(pt, dict)
-            and pt.get("latitude") is not None
-            and pt.get("longitude") is not None
-        )
+        coords = _extract_coords(route_data.get("points"))
         if len(coords) >= 2:
             spans = _build_spans_from_instructions(
                 instructions,
@@ -462,6 +543,9 @@ def _normalize_tomtom_route(
         total_length = sum(s.length_meters for s in sections)
     if total_duration <= 0.0:
         total_duration = sum(s.duration_seconds for s in sections)
+
+    if total_length <= 0.0 or total_duration <= 0.0:
+        return None
 
     return NormalizedRoute(
         provider_route_id=f"tomtom-{strategy}-{route_index}",
@@ -491,8 +575,9 @@ class TomTomRoutingProvider(RoutingProvider):
         destination_lng: float,
         departure_at_utc: datetime,
         max_alternatives: int,
+        route_type: str = "fastest",
         avoid: str | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> list[Any]:
         api_key = _get_tomtom_api_key()
         dep_utc = departure_at_utc.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         locations = f"{origin_lat:.6f},{origin_lng:.6f}:{destination_lat:.6f},{destination_lng:.6f}"
@@ -503,7 +588,7 @@ class TomTomRoutingProvider(RoutingProvider):
             "travelMode": "truck",
             "departAt": dep_utc,
             "maxAlternatives": max_alternatives,
-            "routeType": "fastest",
+            "routeType": route_type,
             "traffic": "true",
             "instructionsType": "coded",
             "computeTravelTimeFor": "all",
@@ -511,36 +596,20 @@ class TomTomRoutingProvider(RoutingProvider):
         if avoid:
             params["avoid"] = avoid
 
-        close_after = False
-        client = self._client
-        if client is None:
-            client = httpx.Client(timeout=self._timeout)
-            close_after = True
-
-        try:
-            response = client.get(url, params=params)
-        except httpx.TimeoutException as exc:
-            raise ProviderTimeoutError(
-                "Routing provider timed out while calculating truck routes."
-            ) from exc
-        except httpx.RequestError as exc:
-            logger.warning("TomTom routing network error: %s", type(exc).__name__)
-            raise RoutingProviderError("Unable to reach routing provider.") from exc
-        finally:
-            if close_after:
-                client.close()
-
-        if response.status_code >= 400:
-            _map_tomtom_http_error(response, service="Routing")
-
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise RoutingProviderError("Invalid JSON from routing provider.") from exc
+        payload = _request_tomtom_json(
+            url=url,
+            params=params,
+            service="Routing",
+            timeout=self._timeout,
+            client=self._client,
+            max_attempts=2,
+        )
 
         routes = payload.get("routes")
         if not isinstance(routes, list):
-            return []
+            raise RoutingProviderError(
+                "TomTom Routing response is missing the expected 'routes' array."
+            )
         return routes
 
     def fetch_truck_routes(
@@ -561,6 +630,7 @@ class TomTomRoutingProvider(RoutingProvider):
             destination_lng=destination_lng,
             departure_at_utc=departure_at_utc,
             max_alternatives=requested_alternatives,
+            route_type="fastest",
         )
 
         normalized: list[NormalizedRoute] = []
@@ -575,7 +645,7 @@ class TomTomRoutingProvider(RoutingProvider):
                 "No truck-compatible routes were found between the selected origin and destination."
             )
 
-        # If fewer than max_routes returned, try one genuine alternative strategy (avoid toll roads)
+        # Genuine alternative strategy 1: avoid toll roads if fewer than max_routes returned
         if len(normalized) < max_routes:
             try:
                 toll_free_raw = self._fetch_routes_call(
@@ -585,6 +655,7 @@ class TomTomRoutingProvider(RoutingProvider):
                     destination_lng=destination_lng,
                     departure_at_utc=departure_at_utc,
                     max_alternatives=1,
+                    route_type="fastest",
                     avoid="tollRoads",
                 )
                 for idx, raw_route in enumerate(toll_free_raw):
@@ -597,5 +668,28 @@ class TomTomRoutingProvider(RoutingProvider):
                         normalized.append(parsed)
             except RouteShieldError:
                 logger.info("Secondary TomTom toll-avoidance lookup did not yield additional routes.")
+
+        # Genuine alternative strategy 2: eco truck profile if still fewer than max_routes
+        if len(normalized) < max_routes:
+            try:
+                eco_raw = self._fetch_routes_call(
+                    origin_lat=origin_lat,
+                    origin_lng=origin_lng,
+                    destination_lat=destination_lat,
+                    destination_lng=destination_lng,
+                    departure_at_utc=departure_at_utc,
+                    max_alternatives=0,
+                    route_type="eco",
+                )
+                for idx, raw_route in enumerate(eco_raw):
+                    parsed = _normalize_tomtom_route(
+                        raw_route,
+                        strategy=f"eco_{idx + 1}",
+                        route_index=len(normalized) + idx,
+                    )
+                    if parsed is not None:
+                        normalized.append(parsed)
+            except RouteShieldError:
+                logger.info("Tertiary TomTom eco route lookup did not yield additional routes.")
 
         return normalized

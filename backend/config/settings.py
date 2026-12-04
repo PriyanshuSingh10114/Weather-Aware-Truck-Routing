@@ -123,7 +123,7 @@ REST_FRAMEWORK = {
 }
 
 # RouteShield domain & provider configuration
-ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "auto").strip().lower()
+ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "tomtom").strip().lower()
 TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "").strip()
 HERE_API_KEY = os.getenv("HERE_API_KEY", "").strip()
 WEATHER_API_BASE_URL = os.getenv(
@@ -157,5 +157,10 @@ LOGGING = {
     "root": {
         "handlers": ["console"],
         "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"),
+    },
+    "loggers": {
+        # Suppress httpx/httpcore INFO logs so outbound query strings (containing API keys) are never logged
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
     },
 }
