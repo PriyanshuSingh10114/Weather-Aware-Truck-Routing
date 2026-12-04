@@ -16,14 +16,43 @@ export function getBrowserTimezone(): string {
  * Example: date="2026-12-05", time="08:00", timeZone="America/Chicago" -> "2026-12-05T08:00:00-06:00"
  */
 export function buildIsoWithTimezone(dateStr: string, timeStr: string, timeZone: string): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  const [hour, minute] = timeStr.split(':').map(Number);
-  if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) {
+  const dateParts = dateStr.split('-').map(Number);
+  const timeParts = timeStr.split(':').map(Number);
+  if (dateParts.length !== 3 || timeParts.length < 2) {
+    throw new Error('Invalid departure date or time.');
+  }
+  const [year, month, day] = dateParts;
+  const [hour, minute] = timeParts;
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    !Number.isInteger(hour) ||
+    !Number.isInteger(minute) ||
+    year < 1970 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
     throw new Error('Invalid departure date or time.');
   }
 
+  const checkDate = new Date(Date.UTC(year, month - 1, day, hour, minute, 0));
+  if (
+    checkDate.getUTCFullYear() !== year ||
+    checkDate.getUTCMonth() !== month - 1 ||
+    checkDate.getUTCDate() !== day
+  ) {
+    throw new Error('Invalid calendar date.');
+  }
+
   // Approximate UTC instant, then measure zone offset at that instant via Intl
-  const approxUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, 0));
+  const approxUtc = checkDate;
   const offsetMinutes = getTimeZoneOffsetMinutes(approxUtc, timeZone);
 
   // Refine once in case of DST boundary
@@ -34,8 +63,10 @@ export function buildIsoWithTimezone(dateStr: string, timeStr: string, timeZone:
   const absMins = Math.abs(refinedOffsetMinutes);
   const offH = String(Math.floor(absMins / 60)).padStart(2, '0');
   const offM = String(absMins % 60).padStart(2, '0');
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
 
-  return `${dateStr}T${timeStr}:00${sign}${offH}:${offM}`;
+  return `${dateStr}T${hh}:${mm}:00${sign}${offH}:${offM}`;
 }
 
 export function getTimeZoneOffsetMinutes(date: Date, timeZone: string): number {

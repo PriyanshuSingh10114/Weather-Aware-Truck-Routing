@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpDown, Clock, Edit3, Loader2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { EXAMPLE_TRIP } from '../../constants/risk';
@@ -134,6 +134,7 @@ interface TripPlanningFormProps {
   isSubmitting: boolean;
   isCollapsed?: boolean;
   onExpand?: () => void;
+  onLocationsStateChange?: (state: { hasOrigin: boolean; hasDestination: boolean }) => void;
 }
 
 export function TripPlanningForm({
@@ -141,16 +142,19 @@ export function TripPlanningForm({
   isSubmitting,
   isCollapsed = false,
   onExpand,
+  onLocationsStateChange,
 }: TripPlanningFormProps) {
   const browserTz = useMemo(() => getBrowserTimezone(), []);
   const defaultDt = useMemo(() => getDefaultDepartureDateTime(browserTz), [browserTz]);
+  const hasEditedScheduleRef = useRef(false);
 
   const {
     register,
     handleSubmit,
     setValue,
+    trigger,
     watch,
-    formState: { errors, isValid },
+    formState: { errors, isValid, submitCount, touchedFields },
   } = useForm<TripFormValues>({
     resolver: tripFormResolver,
     mode: 'onChange',
@@ -170,6 +174,13 @@ export function TripPlanningForm({
   const checkpointInterval = watch('checkpointIntervalMiles');
   const knownOriginTimezone = origin?.timezone || null;
 
+  useEffect(() => {
+    onLocationsStateChange?.({
+      hasOrigin: Boolean(origin),
+      hasDestination: Boolean(destination),
+    });
+  }, [origin, destination, onLocationsStateChange]);
+
   const tzOffsetLabel = useMemo(() => {
     if (!knownOriginTimezone) return '';
     return origin?.utc_offset
@@ -177,7 +188,29 @@ export function TripPlanningForm({
       : formatUtcOffsetLabel(knownOriginTimezone);
   }, [origin?.utc_offset, knownOriginTimezone]);
 
+  const syncScheduleToOriginTimezone = (tz: string | null) => {
+    if (!tz || hasEditedScheduleRef.current) return;
+    const nextDt = getDefaultDepartureDateTime(tz);
+    setValue('departureDate', nextDt.date, { shouldValidate: true });
+    setValue('departureTime', nextDt.time, { shouldValidate: true });
+  };
+
+  const handleSelectOrigin = (loc: GeocodingResult | null) => {
+    setValue('origin', loc, { shouldValidate: true, shouldTouch: loc !== null });
+    if (loc?.timezone) {
+      syncScheduleToOriginTimezone(loc.timezone);
+    }
+    void trigger();
+  };
+
+  const handleSelectDestination = (loc: GeocodingResult | null) => {
+    setValue('destination', loc, { shouldValidate: true, shouldTouch: loc !== null });
+    void trigger();
+  };
+
   const handleLoadExample = () => {
+    if (isSubmitting) return;
+    hasEditedScheduleRef.current = false;
     const exampleTz = EXAMPLE_TRIP.origin.timezone || browserTz;
     const nextDt = getDefaultDepartureDateTime(exampleTz);
     setValue('origin', EXAMPLE_TRIP.origin, { shouldValidate: true });
@@ -188,18 +221,23 @@ export function TripPlanningForm({
     setValue('checkpointIntervalMiles', EXAMPLE_TRIP.checkpointIntervalMiles, {
       shouldValidate: true,
     });
+    void trigger();
   };
 
   const handleSwapLocations = () => {
-    if (!origin && !destination) return;
+    if (isSubmitting || (!origin && !destination)) return;
     const prevOrigin = origin;
     const prevDest = destination;
     setValue('origin', prevDest, { shouldValidate: true });
     setValue('destination', prevOrigin, { shouldValidate: true });
+    if (prevDest?.timezone) {
+      syncScheduleToOriginTimezone(prevDest.timezone);
+    }
+    void trigger();
   };
 
   const onValidSubmit = (values: TripFormValues) => {
-    if (!values.origin || !values.destination) return;
+    if (isSubmitting || !values.origin || !values.destination) return;
     const tz = values.origin.timezone || browserTz;
     const departureIso = buildIsoWithTimezone(values.departureDate, values.departureTime, tz);
 
@@ -209,7 +247,7 @@ export function TripPlanningForm({
           label: values.origin.label,
           latitude: values.origin.latitude,
           longitude: values.origin.longitude,
-          timezone: tz,
+          timezone: values.origin.timezone,
         },
         destination: {
           label: values.destination.label,
@@ -224,6 +262,19 @@ export function TripPlanningForm({
       tz
     );
   };
+
+  const dateRegistration = register('departureDate', {
+    onChange: () => {
+      hasEditedScheduleRef.current = true;
+      void trigger(['departureDate', 'departureTime']);
+    },
+  });
+  const timeRegistration = register('departureTime', {
+    onChange: () => {
+      hasEditedScheduleRef.current = true;
+      void trigger(['departureDate', 'departureTime']);
+    },
+  });
 
   if (isCollapsed && origin && destination && onExpand) {
     return (
@@ -253,6 +304,20 @@ export function TripPlanningForm({
     );
   }
 
+  const originError =
+    touchedFields.origin || submitCount > 0 ? errors.origin?.message : undefined;
+  const destinationError =
+    errors.destination?.message &&
+    (touchedFields.destination || submitCount > 0 || Boolean(origin && destination))
+      ? errors.destination.message
+      : undefined;
+
+  const submitDisabledTitle = !origin || !destination
+    ? 'Select verified origin and destination locations from suggestions'
+    : !isValid
+      ? 'Fix highlighted form validation issues before analyzing'
+      : 'Analyze commercial truck corridors and weather risk';
+
   return (
     <form onSubmit={handleSubmit(onValidSubmit)} className="space-y-4" noValidate>
       <div>
@@ -278,8 +343,9 @@ export function TripPlanningForm({
             variant="origin"
             placeholder="City, address, or freight hub"
             selected={origin as GeocodingResult | null}
-            onSelect={(loc) => setValue('origin', loc, { shouldValidate: true })}
-            error={errors.origin?.message}
+            onSelect={handleSelectOrigin}
+            disabled={isSubmitting}
+            error={originError}
           />
 
           <AddressAutocomplete
@@ -288,8 +354,9 @@ export function TripPlanningForm({
             variant="destination"
             placeholder="City, address, or terminal"
             selected={destination as GeocodingResult | null}
-            onSelect={(loc) => setValue('destination', loc, { shouldValidate: true })}
-            error={errors.destination?.message}
+            onSelect={handleSelectDestination}
+            disabled={isSubmitting}
+            error={destinationError}
           />
         </div>
 
@@ -297,9 +364,13 @@ export function TripPlanningForm({
           <button
             type="button"
             onClick={handleSwapLocations}
-            disabled={!origin && !destination}
+            disabled={isSubmitting || (!origin && !destination)}
             aria-label="Swap origin and destination"
-            title="Swap origin and destination"
+            title={
+              !origin && !destination
+                ? 'Enter an origin or destination first to swap'
+                : 'Swap origin and destination'
+            }
             className="flex h-8 w-8 items-center justify-center rounded-full border border-hc-border bg-hc-surface text-hc-muted shadow-panel transition hover:border-hc-accent hover:text-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -333,11 +404,13 @@ export function TripPlanningForm({
           <input
             id="departure-date"
             type="date"
-            {...register('departureDate')}
-            className="h-10 w-full rounded-lg border border-hc-border bg-hc-surface px-3 text-[13px] text-hc-text tabular-nums transition hover:border-hc-border-strong focus:border-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/20"
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.departureDate)}
+            {...dateRegistration}
+            className="h-10 w-full rounded-lg border border-hc-border bg-hc-surface px-3 text-[13px] text-hc-text tabular-nums transition hover:border-hc-border-strong focus:border-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/20 disabled:cursor-not-allowed disabled:opacity-60"
           />
           {errors.departureDate && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.departureDate.message}
             </p>
           )}
@@ -353,11 +426,13 @@ export function TripPlanningForm({
           <input
             id="departure-time"
             type="time"
-            {...register('departureTime')}
-            className="h-10 w-full rounded-lg border border-hc-border bg-hc-surface px-3 text-[13px] text-hc-text tabular-nums transition hover:border-hc-border-strong focus:border-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/20"
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.departureTime)}
+            {...timeRegistration}
+            className="h-10 w-full rounded-lg border border-hc-border bg-hc-surface px-3 text-[13px] text-hc-text tabular-nums transition hover:border-hc-border-strong focus:border-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/20 disabled:cursor-not-allowed disabled:opacity-60"
           />
           {errors.departureTime && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.departureTime.message}
             </p>
           )}
@@ -378,12 +453,14 @@ export function TripPlanningForm({
             type="number"
             min={1}
             max={120000}
-            step={500}
+            step="any"
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.loadWeightLb)}
             {...register('loadWeightLb', { valueAsNumber: true })}
-            className="h-10 w-full rounded-lg border border-hc-border bg-hc-surface px-3 text-[13px] text-hc-text tabular-nums transition hover:border-hc-border-strong focus:border-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/20"
+            className="h-10 w-full rounded-lg border border-hc-border bg-hc-surface px-3 text-[13px] text-hc-text tabular-nums transition hover:border-hc-border-strong focus:border-hc-accent focus:outline-none focus:ring-2 focus:ring-hc-accent/20 disabled:cursor-not-allowed disabled:opacity-60"
           />
           {errors.loadWeightLb && (
-            <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.loadWeightLb.message}
             </p>
           )}
@@ -398,10 +475,12 @@ export function TripPlanningForm({
               <button
                 key={interval}
                 type="button"
+                disabled={isSubmitting}
+                aria-pressed={checkpointInterval === interval}
                 onClick={() =>
                   setValue('checkpointIntervalMiles', interval, { shouldValidate: true })
                 }
-                className={`rounded-md text-xs font-medium tabular-nums transition ${
+                className={`rounded-md text-xs font-medium tabular-nums transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   checkpointInterval === interval
                     ? 'bg-hc-surface font-semibold text-hc-text shadow-panel'
                     : 'text-hc-muted hover:text-hc-text'
@@ -418,6 +497,7 @@ export function TripPlanningForm({
         <button
           type="submit"
           disabled={!isValid || isSubmitting}
+          title={submitDisabledTitle}
           className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-hc-accent px-4 text-[13px] font-semibold text-hc-accent-ink shadow-panel transition hover:bg-hc-accent-hover focus:outline-none focus:ring-2 focus:ring-hc-accent/40 disabled:cursor-not-allowed disabled:bg-hc-elevated disabled:text-hc-muted disabled:shadow-none"
         >
           {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -430,7 +510,7 @@ export function TripPlanningForm({
             type="button"
             onClick={handleLoadExample}
             disabled={isSubmitting}
-            className="font-semibold text-hc-accent transition hover:text-hc-accent-hover disabled:opacity-50"
+            className="font-semibold text-hc-accent transition hover:text-hc-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Load example trip (Chicago → Detroit)
           </button>
