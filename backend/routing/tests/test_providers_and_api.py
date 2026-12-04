@@ -13,8 +13,10 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from routing.providers.base import CoordinateForecast, GeocodingCandidate, HourlyWeatherPoint
+from routing.providers.factory import get_routing_provider_status, resolve_provider_id
 from routing.providers.here import HereGeocodingProvider, HereRoutingProvider
 from routing.providers.open_meteo import OpenMeteoWeatherProvider
+from routing.providers.tomtom import TomTomGeocodingProvider, TomTomRoutingProvider
 
 
 @pytest.fixture(autouse=True)
@@ -149,6 +151,125 @@ def test_here_geocoding_and_routing_providers_mocked(settings) -> None:
     assert len(routes) >= 2
 
 
+def test_tomtom_geocoding_routing_and_factory_selection(settings) -> None:
+    settings.ROUTING_PROVIDER = "auto"
+    settings.TOMTOM_API_KEY = "tomtom-test-key"
+    settings.HERE_API_KEY = ""
+
+    assert resolve_provider_id() == "tomtom"
+    status_info = get_routing_provider_status()
+    assert status_info["active_provider"] == "tomtom"
+    assert status_info["routing_configured"] is True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url_str = str(request.url)
+        if "api.tomtom.com/search/2/search" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "tt:1",
+                            "position": {"lat": 41.8781, "lon": -87.6298},
+                            "address": {
+                                "freeformAddress": "Chicago, IL",
+                                "countryCodeISO3": "USA",
+                                "countrySubdivision": "IL",
+                                "municipality": "Chicago",
+                            },
+                            "timeZone": {"ianaId": "America/Chicago"},
+                        }
+                    ]
+                },
+            )
+        if "api.tomtom.com/routing/1/calculateRoute" in url_str:
+            is_avoid = "avoid=tollRoads" in url_str
+            return httpx.Response(
+                200,
+                json={
+                    "routes": [
+                        {
+                            "summary": {
+                                "lengthInMeters": 465000 if is_avoid else 450000,
+                                "travelTimeInSeconds": 17100 if is_avoid else 16200,
+                            },
+                            "legs": [
+                                {
+                                    "summary": {
+                                        "lengthInMeters": 465000 if is_avoid else 450000,
+                                        "travelTimeInSeconds": 17100 if is_avoid else 16200,
+                                    },
+                                    "points": [
+                                        {"latitude": 41.8781, "longitude": -87.6298},
+                                        {
+                                            "latitude": 41.55 if is_avoid else 42.05,
+                                            "longitude": -85.5,
+                                        },
+                                        {"latitude": 42.3314, "longitude": -83.0458},
+                                    ],
+                                }
+                            ],
+                            "guidance": {
+                                "instructions": [
+                                    {"pointIndex": 0, "routeOffsetInMeters": 0, "travelTimeInSeconds": 0},
+                                    {
+                                        "pointIndex": 1,
+                                        "routeOffsetInMeters": 225000,
+                                        "travelTimeInSeconds": 9000,
+                                    },
+                                    {
+                                        "pointIndex": 2,
+                                        "routeOffsetInMeters": 450000,
+                                        "travelTimeInSeconds": 16200,
+                                    },
+                                ]
+                            },
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    tt_geo = TomTomGeocodingProvider(client=client)
+    candidates = tt_geo.suggest("Chicago")
+    assert len(candidates) == 1
+    assert candidates[0].timezone == "America/Chicago"
+    assert "Chicago, IL" in candidates[0].label
+
+    tt_routing = TomTomRoutingProvider(client=client)
+    routes = tt_routing.fetch_truck_routes(
+        origin_lat=41.8781,
+        origin_lng=-87.6298,
+        destination_lat=42.3314,
+        destination_lng=-83.0458,
+        departure_at_utc=_future_departure(),
+    )
+    assert len(routes) >= 2
+    assert len(routes[0].sections[0].spans) == 2
+    assert routes[0].sections[0].spans[0].duration_seconds == 9000.0
+
+
+def test_tomtom_auth_and_rate_limit_errors(settings) -> None:
+    from routing.exceptions import ProviderAuthError, ProviderRateLimitError
+
+    settings.TOMTOM_API_KEY = "bad-key"
+
+    for status_code, exc_type in [(403, ProviderAuthError), (429, ProviderRateLimitError)]:
+        client = httpx.Client(
+            transport=httpx.MockTransport(lambda req, sc=status_code: httpx.Response(sc))
+        )
+        tt_routing = TomTomRoutingProvider(client=client)
+        with pytest.raises(exc_type):
+            tt_routing.fetch_truck_routes(
+                origin_lat=41.8781,
+                origin_lng=-87.6298,
+                destination_lat=42.3314,
+                destination_lng=-83.0458,
+                departure_at_utc=_future_departure(),
+            )
+
+
 def test_wsgi_and_asgi_applications_importable() -> None:
     from config.asgi import application as asgi_app
     from config.wsgi import application as wsgi_app
@@ -158,12 +279,20 @@ def test_wsgi_and_asgi_applications_importable() -> None:
 
 
 def test_health_and_geocode_api_endpoints(settings) -> None:
+    settings.ROUTING_PROVIDER = "here"
     settings.HERE_API_KEY = "test-key"
     client = APIClient()
 
     health_resp = client.get("/api/v1/health/")
     assert health_resp.status_code == 200
     assert health_resp.json()["providers"]["routing_configured"] is True
+
+    settings.ROUTING_PROVIDER = "tomtom"
+    settings.TOMTOM_API_KEY = "tt-test-key"
+    tt_health = client.get("/api/v1/health/")
+    assert tt_health.status_code == 200
+    assert tt_health.json()["providers"]["active_provider"] == "tomtom"
+    assert tt_health.json()["providers"]["routing_configured"] is True
 
     bad_geo = client.get("/api/v1/geocode/?q=a")
     assert bad_geo.status_code == 400
@@ -186,6 +315,7 @@ def test_health_and_geocode_api_endpoints(settings) -> None:
 
 
 def test_analyze_and_corridor_end_to_end_and_error_states(settings) -> None:
+    settings.ROUTING_PROVIDER = "here"
     settings.HERE_API_KEY = "test-key"
     client = APIClient()
     dep = _future_departure()
@@ -320,6 +450,7 @@ def test_analyze_and_corridor_end_to_end_and_error_states(settings) -> None:
 def test_provider_errors_mapped_cleanly(settings) -> None:
     from routing.exceptions import ProviderAuthError, ProviderRateLimitError, ProviderTimeoutError
 
+    settings.ROUTING_PROVIDER = "here"
     settings.HERE_API_KEY = "test-key"
     client = APIClient()
     dep = _future_departure()
