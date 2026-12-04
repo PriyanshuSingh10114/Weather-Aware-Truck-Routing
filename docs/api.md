@@ -18,8 +18,9 @@ Returns service readiness and provider configuration flags without exposing cred
   "service": "routeshield-backend",
   "version": "1.0.0",
   "providers": {
-    "routing_provider": "HERE Routing v8",
-    "geocoding_provider": "HERE Geocoding & Search",
+    "active_provider": "tomtom",
+    "routing_provider": "TomTom Truck Routing v1",
+    "geocoding_provider": "TomTom Search v2",
     "routing_configured": true,
     "weather_provider": "Open-Meteo Forecast API",
     "weather_base_url": "https://api.open-meteo.com"
@@ -42,10 +43,10 @@ Returns service readiness and provider configuration flags without exposing cred
   "query": "Chicago",
   "results": [
     {
-      "id": "here:cm:namedplace:21000001",
+      "id": "tt:chicago-il",
       "label": "Chicago, IL, USA",
-      "latitude": 41.8781,
-      "longitude": -87.6298,
+      "latitude": 41.883229,
+      "longitude": -87.632398,
       "timezone": "America/Chicago",
       "utc_offset": "-06:00",
       "country_code": "USA",
@@ -53,7 +54,7 @@ Returns service readiness and provider configuration flags without exposing cred
       "city": "Chicago"
     }
   ],
-  "attribution": "HERE Geocoding & Search"
+  "attribution": "TomTom Search v2"
 }
 ```
 

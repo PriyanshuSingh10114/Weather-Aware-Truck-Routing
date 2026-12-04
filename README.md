@@ -6,10 +6,17 @@ Built for the Spotter AI Full Stack Developer coding assessment.
 
 ---
 
-## Live Deployment & Walkthrough
+## Live Deployment, Walkthrough & Screenshots
 
 - **Live Application URL:** *Pending deployment authorization (Render + Vercel configurations included).*
-- **Loom Walkthrough Script:** [`docs/loom-script.md`](docs/loom-script.md) *(recorded URL pending live HERE API key & deployment).*
+- **Loom Walkthrough Script:** [`docs/loom-script.md`](docs/loom-script.md) *(recorded URL pending deployment).*
+- **QA Verification Report:** [`QA_REPORT.md`](QA_REPORT.md)
+
+### Verified Unmocked Dashboard Screenshots (TomTom + Open-Meteo)
+- Desktop (`1440×900`): [`docs/screenshots/desktop-1440x900.png`](docs/screenshots/desktop-1440x900.png)
+- Checkpoint Popup & Details (`1440×900`): [`docs/screenshots/checkpoint-popup-1440x900.png`](docs/screenshots/checkpoint-popup-1440x900.png)
+- Desktop (`1280×800`): [`docs/screenshots/desktop-1280x800.png`](docs/screenshots/desktop-1280x800.png)
+- Mobile (`390×844`): [`docs/screenshots/mobile-390x844.png`](docs/screenshots/mobile-390x844.png)
 
 ---
 
@@ -26,7 +33,7 @@ Built for the Spotter AI Full Stack Developer coding assessment.
 - **Vitest + React Testing Library**
 
 ### Backend (`backend/`)
-- **Python 3.12** + **Django 5.1** + **Django REST Framework**
+- **Python 3.12** + **Django 5.2 LTS** + **Django REST Framework**
 - **HTTPX** (connection pooling, timeouts, bounded retries)
 - **flexpolyline** for HERE Flexible Polyline decoding
 - **Django LocMemCache** with configurable TTLs
@@ -251,7 +258,7 @@ npm run build
 
 ## Provider Attribution & Safety Disclaimer
 
-- Commercial truck routing and geocoding powered by **HERE Technologies**.
+- Commercial truck routing and geocoding powered by **TomTom** (`https://www.tomtom.com/`), with optional **HERE Technologies** adapter support.
 - Hourly weather forecasts provided by **Open-Meteo** (`https://open-meteo.com/`).
 - Vector map tiles provided by **OpenFreeMap** & **OpenStreetMap** contributors.
 

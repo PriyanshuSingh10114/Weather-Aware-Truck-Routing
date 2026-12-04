@@ -1,136 +1,111 @@
-# RouteShield — Verification & Quality Audit Report
+# RouteShield — Final Provider Migration & Verification Report
 
 **Audit Date:** December 4, 2026  
-**Scope:** End-to-end verification across live APIs (where credentials exist), business logic invariants, Playwright headless Chrome E2E testing, corridor heatmap performance, and production readiness.
+**Active Routing & Geocoding Provider:** **TomTom** (`ROUTING_PROVIDER=tomtom`, Classic Search v2 + Truck Routing v1)  
+**Weather Provider:** Open-Meteo Forecast API (`/v1/forecast`)  
+**Optional Fallback Provider:** HERE Technologies (`ROUTING_PROVIDER=here`)
 
 ---
 
 ## 1. Executive Summary & Production Readiness Verdict
 
-**Verdict:** **Conditionally Ready for Deployment (Blocked on `HERE_API_KEY` live verification)**
+**Verdict:** **Ready for Public Deployment (Render + Vercel)**
 
-All application logic, unit/integration test suites (69 backend tests, 6 frontend tests), linters, TypeScript strict checks, production builds, Django 5.2 LTS security upgrade, and browser E2E flows against live Open-Meteo + OpenFreeMap tiles passed after fixing 1 Critical, 4 High, and 4 Medium defects discovered during this audit.
-
-**External Credential Blocker:** `backend/.env` does not exist and `HERE_API_KEY` is unset in the environment. Therefore, live HERE Geocoding and HERE Routing v8 API responses across five US corridors could **not** be verified against HERE's servers during this audit and remain unverified until a valid `HERE_API_KEY` is provided.
+RouteShield has been migrated to **TomTom Freemium** as its default routing and geocoding provider, tested live across all 5 required US corridors, verified end-to-end in headless Chrome **with zero API mocking**, and validated against a risk-exact WebGL corridor visualization. All backend (`71 passed`), frontend (`6 passed`), lint (`Ruff` + `ESLint`), TypeScript strict checks, and Vite production builds pass cleanly.
 
 ---
 
-## 2. Live API Verification Results
+## 2. Live API Verification Results (Unmocked)
 
-### 2.1 Open-Meteo Forecast API (Verified Live)
-- **Endpoint Tested:** `https://api.open-meteo.com/v1/forecast`
-- **Parameters Verified:** `hourly=wind_speed_10m,rain,snowfall,wind_gusts_10m,temperature_2m,weather_code`, `wind_speed_unit=kmh`, `precipitation_unit=mm`, `timezone=UTC`, `forecast_days=3` / `4`.
-- **5-City Batch Probe (Chicago, Detroit, Denver, Omaha, Seattle):**
-  - HTTP Status: **`200 OK`**
-  - Measured Latency: **`1,514.8 ms`**
-  - Payload Size: **`18,405 bytes`**
-  - Verified Units Returned (`hourly_units`): `wind_speed_10m: "km/h"`, `rain: "mm"`, `snowfall: "cm"`, `wind_gusts_10m: "km/h"`, `temperature_2m: "°C"`, `weather_code: "wmo code"`.
-  - Forecast Horizon: `72` hourly slots (`2026-12-04T00:00` to `2026-12-06T23:00` UTC).
-- **Live Corridor Grid Probe (`CorridorService`, Chicago → Detroit corridor):**
-  - HTTP Status: **`200 OK`** (batched across 3 Open-Meteo requests of 50 / 50 / 8 points)
-  - Measured End-to-End Latency: **`2,132.7 ms`**
-  - Points Sampled / Available: **`108 / 108` (`100.0%` coverage)**
-  - Forecast Horizon Matrix: **`49` hourly slots (`0–48h`)** from `2026-12-04T09:00:00+00:00` to `2026-12-06T09:00:00+00:00`.
-- **Browser-Initiated Live `POST /api/v1/weather/corridor/` (3-route Chicago → Detroit corridor):**
-  - HTTP Status: **`200 OK`**
-  - Measured Browser Wait Time: **`397.6 ms`** (warm cache / pooled HTTP) / **`18,926 bytes`** JSON payload
-  - Grid Sampled: **`144` points** (`±15.0 mi` corridor, `15.0 mi` along-track step, `100.0%` coverage, `49` timestamps).
+### 2.1 TomTom Search v2 + TomTom Truck Routing v1 + Open-Meteo (5 US Corridors)
+Tested with `ROUTING_PROVIDER=tomtom`, `TOMTOM_API_KEY` loaded from `backend/.env`, `load_weight_lb=42000`, `checkpoint_interval_miles=25`, `departure_at=+2h UTC`:
 
-### 2.2 HERE Geocoding & Routing v8 (Blocked — Credential Missing)
-- **Status:** **Blocked (`503 PROVIDER_NOT_CONFIGURED`)** — `HERE_API_KEY` is absent from `backend/.env` and environment variables.
-- **Verified Behavior Without Key:**
-  - `GET /api/v1/health/` returned `200 OK` with `"routing_configured": false`.
-  - `GET /api/v1/geocode/?q=Chicago` returned `503 Service Unavailable` (`"code": "PROVIDER_NOT_CONFIGURED"`) with no secret leakage.
-  - `POST /api/v1/routes/analyze/` returned `503 Service Unavailable` (`"code": "PROVIDER_NOT_CONFIGURED"`).
-- **Not Yet Verified Live:** 5 real US O/D corridors against HERE Routing v8, live multi-alternative route generation, and real HERE `flexpolyline` + `spans` responses. Tested against `httpx.MockTransport` fixtures in `backend/routing/tests/test_providers_and_api.py`.
+| Corridor | Geocoding Status & Latency | Routing Status & Latency | Distinct Truck Routes | Route Breakdown (`distance` / `duration` / `ETA method` / `avg_risk`) | Open-Meteo Coverage | Warnings |
+|---|---|---|---:|---|---|---|
+| **Chicago, IL → Detroit, MI** | `200 OK` (`5,434.7 ms`) | `200 OK` (`5,939.3 ms`) | **3** | **A (Rec):** 284.62 mi, 257.1m (`segment_spans`, 0.1216)<br>**B:** 305.20 mi, 275.6m (`segment_spans`, 1.3277)<br>**C:** 334.85 mi, 302.6m (`segment_spans`, 0.1787) | `100.0%` | None |
+| **Dallas, TX → Houston, TX** | `200 OK` (`5,863.3 ms`) | `200 OK` (`6,821.9 ms`) | **3** | **A (Rec):** 238.89 mi, 207.1m (`segment_spans`, 0.0000)<br>**C:** 241.85 mi, 209.4m (`segment_spans`, 0.0000)<br>**B:** 274.05 mi, 260.4m (`segment_spans`, 0.0000) | `100.0%` | None |
+| **Denver, CO → Salt Lake City, UT** | `200 OK` (`12,073.0 ms`) | `200 OK` (`6,437.0 ms`) | **3** | **A (Rec):** 534.88 mi, 454.1m (`segment_spans`, 0.0935)<br>**B:** 525.26 mi, 476.9m (`segment_spans`, 0.0952)<br>**C:** 489.00 mi, 537.2m (`segment_spans`, 0.1022) | `100.0%` | None |
+| **New York, NY → Boston, MA** | `200 OK` (`5,617.9 ms`) | `200 OK` (`6,075.0 ms`) | **3** | **A (Rec):** 220.84 mi, 237.5m (`segment_spans`, 0.0000)<br>**C:** 233.21 mi, 260.5m (`segment_spans`, 0.0000)<br>**B:** 248.73 mi, 264.3m (`segment_spans`, 0.0000) | `100.0%` | None |
+| **Chicago, IL → Minneapolis, MN** | `200 OK` (`2,370.6 ms`) | `200 OK` (`6,427.8 ms`) | **3** | **B (Rec):** 464.96 mi, 452.8m (`segment_spans`, 0.0538)<br>**A (Fast):** 408.25 mi, 348.9m (`segment_spans`, 0.3062)<br>**C:** 564.93 mi, 474.1m (`segment_spans`, 0.2655) | `100.0%` | None |
+
+**Key Observations:**
+- Every corridor returned **3 genuine, distinct commercial truck routes** (`travelMode=truck`, `maxAlternatives=2`) with zero duplicated or fabricated routes.
+- All 15 routes across the 5 corridors resolved **`segment_spans` ETAs** from TomTom `guidance.instructions` (`pointIndex`, `travelTimeInSeconds`) and achieved **`100.0%` Open-Meteo hourly coverage**.
+- On **Chicago, IL → Minneapolis, MN** (at `16:05` test run), live Open-Meteo weather caused the deterministic engine to recommend **Route B** (`464.96 mi`, `avg_risk: 0.0538`) over fastest **Route A** (`408.25 mi`, `avg_risk: 0.3062`).
+- Open-Meteo 5-city direct unit verification confirmed `HTTP 200 OK` (`1,514.8 ms`, `18,405 bytes`) with `wind_speed_10m` in `km/h`, `rain` in `mm`, and `snowfall` in `cm`.
 
 ---
 
-## 3. Business Logic Audit Findings
+## 3. Unmocked Browser End-to-End Verification
 
-Independent code review across `risk_engine.py`, `aggregation.py`, `recommendation.py`, `checkpoint_service.py`, `weather_service.py`, `corridor_service.py`, and `datetime.ts` confirmed:
-- **Thresholds & Boundary Precision:** Unrounded float comparisons preserve exact assessment boundaries (e.g., wind `< 25 / < 35 / < 45 / < 55 / >= 55`; rain `< 0.10 / < 0.25 / < 0.50 / <= 1.00 / > 1.00`; snow `< 0.5 / < 1.0 / < 2.0 / <= 3.0 / > 3.0`).
-- **Load Escalation:** Strict greater-than checks (`load_weight_lb > 30000.0` for `45..55 mph` -> `NO_TRAVEL`, `load_weight_lb > 40000.0` for `35..45 mph` -> `SEVERE`). Exactly `30,000` lb and `40,000` lb do not escalate.
-- **Unknown & No Travel Precedence:** Missing weather values stay `None` (`Unknown`), never coerced to `0.0` or `LOW`. A known `NO_TRAVEL` hazard overrides missing non-triggering measurements; segment aggregation marks unknown intervals `Unknown` unless either bounding checkpoint establishes `NO_TRAVEL`.
-- **Checkpoints & ETAs:** Geodesic Haversine (`EARTH_RADIUS_METERS = 6,371,008.8`) + great-circle interpolation along decoded polylines; destination deduplicated within `0.02 mi`; `segment_spans` ETA interpolation fixed to retain span alignment even when duplicate vertices exist.
-- **Timezone & DST Handling:** Double-pass `Intl.DateTimeFormat` offset refinement in `frontend/src/utils/datetime.ts` resolves spring-forward / fall-back DST offsets accurately; backend normalizes all internal timestamps to UTC.
-- **Deterministic Ranking:** Exact lexicographical tuple `(severe_miles, high_miles, average_risk, duration_seconds, id)` excluding `NO_TRAVEL` and incomplete-coverage routes.
+Executed with Playwright headless Chrome (`e2e_live_unmocked.py`) against `http://localhost:5173` and `http://127.0.0.1:8000` **with zero request interception or mocking**:
 
----
+- **Live Network Calls Observed:**
+  - `GET /api/v1/health/` → `200 OK` (`361 bytes`, `"TomTom Truck Routing v1 + Open-Meteo"` badge)
+  - `GET /api/v1/geocode/?q=Chicago%2C+IL&limit=6` → `200 OK` (`1,423 bytes`)
+  - `GET /api/v1/geocode/?q=Minneapolis%2C+MN&limit=6` → `200 OK` (`1,649 bytes`)
+  - `POST /api/v1/routes/analyze/` → `200 OK` (`536,775 bytes` uncompressed; `3` routes returned; `6,637.1 ms` backend latency)
+  - `POST /api/v1/weather/corridor/` → `200 OK` (`18,505 bytes`; `140` sampled points; `100.0%` coverage; `49` hourly slots)
+- **Interactive Flows Verified:**
+  - TomTom address autocomplete selection (`Chicago, IL, USA` → `Minneapolis, MN, USA`, `America/Chicago` inferred timezone).
+  - Load weight (`42000 lb`) & checkpoint interval toggles (`10 / 25 / 50 mi`).
+  - Route card switching (`Route A`, `Route B`), Checkpoint Weather Breakdown drawer, checkpoint row click opening MapLibre `Popup`, Heatmap & Checkpoints layer toggles.
+  - Forecast timeline slider across hours `0`, `12`, `24`, `36`, `48` + Play/Pause playback:
+    - **`0` extra network calls** triggered during slider scrubbing or playback (`api_calls_before_slider = 5`, `api_calls_after_slider = 5`).
+    - **Map viewport preserved** identically (`viewport_preserved: true`).
+  - Browser console errors: **`0`**. Uncaught page errors: **`0`**.
+  - Horizontal overflow (`scrollWidth / innerWidth`): `1440/1440`, `1280/1280`, `390/390`.
 
-## 4. Browser End-to-End & Visual Audit Results
-
-Executed using headless Google Chrome via Playwright (`e2e_audit.py`) against the running Django backend (`127.0.0.1:8000`) and Vite frontend (`localhost:5173`):
-
-- **Unmocked Backend Flows Exercised:**
-  - Initial load (`GET /api/v1/health/` -> `200 OK`, `"API Key Required"` status badge).
-  - Form validation (negative load weight `-50`, missing origin/destination -> Zod errors, zero request sent).
-  - Debounced geocoding (`GET /api/v1/geocode/?q=Chicago` -> `503`).
-  - `Load Example Trip`, `10/25/50 mi` interval toggles, `Analyze Routes` -> `503` error banner rendered while preserving all form inputs.
-- **Interactive UI / MapLibre / Live Corridor Flows Exercised** *(Playwright route fixtures used strictly for `/api/v1/geocode/` and `/api/v1/routes/analyze/` due to missing `HERE_API_KEY`; `/api/v1/weather/corridor/` hit live Django + Open-Meteo)*:
-  - Autocomplete selection for Origin & Destination, 3-route display, Recommendation banner, Route card switching (`Route A`/`Route B`), Checkpoint Details panel expansion, Checkpoint row click -> MapLibre `Popup` with ETA, wind/rain/snow, `Load+` badge, and explanation.
-  - Heatmap & Checkpoints layer toggles.
-  - Forecast timeline scrubbing at hours `0`, `12`, `24`, `36`, `48` + Play/Pause:
-    - All 5 target hour labels (`+0h`, `+12h`, `+24h`, `+36h`, `+48h`) verified visible.
-    - **`0` extra `/api/v1/weather/corridor/` requests** triggered during slider scrubbing and playback.
-    - **Map viewport (`O`/`D` marker screen coordinates) preserved identically** during slider scrubbing (`viewport_preserved_during_timeline: true`).
-    - Route recommendation remained anchored to departure ETAs (`recommendation_still_intact: true`).
-  - Repeated trip analysis (`10 mi` interval re-submission).
-  - Uncaught page errors: **`0`**.
-  - Horizontal overflow checks (`scrollWidth / innerWidth`):
-    - `1440×900`: `1440 / 1440` (zero overflow)
-    - `1280×800`: `1280 / 1280` (zero overflow)
-    - `390×844` (mobile): `390 / 390` (zero overflow)
-
-### Captured Screenshots (Scratch Artifact Directory)
-- `C:\Users\hp\.gemini\antigravity\brain\e69fb78e-cebf-448d-b23c-615efc81460e\scratch\screenshots\01_initial_1440x900.png`
-- `C:\Users\hp\.gemini\antigravity\brain\e69fb78e-cebf-448d-b23c-615efc81460e\scratch\screenshots\02_live_503_error_1440x900.png`
-- `C:\Users\hp\.gemini\antigravity\brain\e69fb78e-cebf-448d-b23c-615efc81460e\scratch\screenshots\03_analyzed_1440x900.png`
-- `C:\Users\hp\.gemini\antigravity\brain\e69fb78e-cebf-448d-b23c-615efc81460e\scratch\screenshots\04_checkpoint_popup_1440x900.png`
-- `C:\Users\hp\.gemini\antigravity\brain\e69fb78e-cebf-448d-b23c-615efc81460e\scratch\screenshots\05_desktop_1280x800.png`
-- `C:\Users\hp\.gemini\antigravity\brain\e69fb78e-cebf-448d-b23c-615efc81460e\scratch\screenshots\06_mobile_390x844.png`
+### Saved Project-Relative Screenshots
+- [`docs/screenshots/desktop-1440x900.png`](docs/screenshots/desktop-1440x900.png)
+- [`docs/screenshots/checkpoint-popup-1440x900.png`](docs/screenshots/checkpoint-popup-1440x900.png)
+- [`docs/screenshots/desktop-1280x800.png`](docs/screenshots/desktop-1280x800.png)
+- [`docs/screenshots/mobile-390x844.png`](docs/screenshots/mobile-390x844.png)
 
 ---
 
-## 5. Bugs Discovered & Fixed
+## 4. Heatmap Correctness Audit
+
+During audit Phase 4/7, native MapLibre `type: 'heatmap'` (Kernel Density Estimation) was replaced in `RouteMap.tsx` with a **risk-exact WebGL radial weather field** (`type: 'circle'`, `circle-blur: 0.9`, zoom-scaled `circle-radius`, `circle-sort-key: ['get', 'risk']`, direct `match` color mapping):
+- **Overlapping Low-risk (`0`) points:** Remain `#16A34A` (Low Green) at all zoom levels; never sum into Amber/Red.
+- **Isolated High (`2`), Severe (`3`), or No Travel (`4`) points:** Render in their exact tier color even without neighboring hazard points.
+- **Mixed-risk neighboring points:** Composite cleanly via `circle-sort-key` so higher risk tiers sit on top of adjacent lower-risk cells (verified visually in `desktop-1280x800.png` showing real Moderate amber pockets in southern MN / northern IA alongside Low green cells).
+- **Missing weather (`-1`):** Rendered separately on `corridor-unknown-layer` in muted slate.
+
+---
+
+## 5. Bugs Discovered & Fixed Across Full Audit + Migration
 
 | Severity | Component | Defect Discovered | Fix Applied | Status |
 |---|---|---|---|---|
-| **Critical** | `backend/config/wsgi.py` | Imported `get_asgi_application` from `django.core.wsgi`, causing `ImportError` on `runserver` and Gunicorn startup. | Fixed import & call to `get_wsgi_application()` and added `test_wsgi_and_asgi_applications_importable`. | **Fixed** |
-| **High** | `frontend/src/components/map/RouteMap.tsx` | Custom sources/layers registered on `map.on('load')`, which stalled when remote PBF tiles took >7s, leaving routes, markers, and heatmap unrendered. | Switched to idempotent `map.on('style.load')` registration so layers/routes mount immediately (~200ms). | **Fixed** |
-| **High** | `frontend/src/components/map/RouteMap.tsx` | Initial `heatmap-weight` (`0.16` for Low) and `heatmap-intensity` (`0.7..1.35`) allowed overlapping Low-risk corridor points to stack into amber/orange/red, then over-correction hid Low points. | Recalibrated weights (`0 -> 0.08`, `1 -> 0.32`, `2 -> 0.58`, `3 -> 0.85`, `4 -> 1.0`), intensity (`0.35..0.75`), and density color stops so Low stays visibly green even when overlapping, without masking Severe/No Travel. | **Fixed** |
-| **High** | `render.yaml` & `frontend/src/services/api.ts` | `render.yaml` configured `--workers 2` with process-local `LocMemCache`, causing `analysis_id` lookups on `/weather/corridor/` to fail 50% of the time across workers. | Updated `render.yaml` to `--workers 1 --threads 8 --worker-class gthread` and added automatic `route_polylines` fallback in `fetchCorridorForecast` on `404 ANALYSIS_NOT_FOUND`. | **Fixed** |
-| **High** | `backend/requirements.txt` | Django 5.1.15 reached End-of-Life on Dec 31, 2025. | Upgraded to **Django 5.2.20 LTS** (`Django>=5.2,<5.3`, security support through April 30, 2028) and re-verified all tests. | **Fixed** |
-| **Medium** | `backend/routing/services/checkpoint_service.py` | Duplicate consecutive polyline vertices in a section caused `len(coords) != len(raw_coords)`, silently disabling `segment_spans` ETA mode. | Built cumulative distance/duration profiles on raw indices before pruning zero-length duplicates; added unit test `test_segment_spans_preserved_with_duplicate_vertices`. | **Fixed** |
-| **Medium** | `backend/routing/services/corridor_service.py` | `forecast_days=3` (72h from `00:00Z`) sat on the exact boundary for late-UTC 48h timeline runs. | Increased to `forecast_days=4` (96h) for guaranteed 49-slot horizon headroom. | **Fixed** |
-| **Medium** | `frontend/src/components/map/RouteMap.tsx` & `RiskLegend.tsx` | Top-right zoom pill stretched to match toggle box width; mobile resize left map height unpinned; `1280×800` legend collided with OpenFreeMap attribution. | Added `items-end` on map controls, `ResizeObserver` + `h-[440px] lg:h-auto`, compact `grid-cols-3` legend below `xl`, and `max-w-[320px]` at `sm+`. | **Fixed** |
-| **Low** | `frontend/index.html` | Missing favicon caused a `404` console log on initial page load. | Added inline SVG shield `<link rel="icon">`. | **Fixed** |
+| **Critical** | `backend/config/wsgi.py` | Imported `get_asgi_application` from `django.core.wsgi`, crashing `runserver` / Gunicorn. | Fixed to `get_wsgi_application()` + regression test. | **Fixed** |
+| **Critical** | `backend/config/settings.py` | `httpx` logged outbound request URLs (including `?key=...`) at `INFO` level. | Suppressed `httpx` and `httpcore` loggers to `WARNING` in `LOGGING["loggers"]`. | **Fixed** |
+| **High** | `frontend/src/components/map/RouteMap.tsx` | `map.on('load')` stalled when remote PBF tiles took >7s, blocking routes and markers. | Switched to idempotent `map.on('style.load')`. | **Fixed** |
+| **High** | `frontend/src/components/map/RouteMap.tsx` | KDE `type: 'heatmap'` stacked overlapping Low-risk points into Amber/Red and under-weighted isolated Severe points. | Replaced with risk-exact WebGL `circle-blur: 0.9` + `circle-sort-key` field. | **Fixed** |
+| **High** | `render.yaml` & `frontend/src/services/api.ts` | `--workers 2` with `LocMemCache` broke `analysis_id` corridor lookups across processes. | Updated to `--workers 1 --threads 8 --worker-class gthread` + `route_polylines` fallback on `404`. | **Fixed** |
+| **High** | `backend/requirements.txt` | Django 5.1.15 reached EOL on Dec 31, 2025. | Upgraded to **Django 5.2.20 LTS** (`Django>=5.2,<5.3`). | **Fixed** |
+| **Medium** | `backend/routing/providers/tomtom.py` | Missing bounded retries on transient errors and loose JSON type guards on malformed payloads. | Added `_request_tomtom_json` pooling + retries, `_safe_float` guards, and `routeType=eco` fallback. | **Fixed** |
+| **Medium** | `backend/routing/services/checkpoint_service.py` | Duplicate consecutive polyline vertices disabled `segment_spans` ETA mode. | Built raw-index cumulative profiles before pruning zero-length duplicates. | **Fixed** |
+| **Medium** | `backend/routing/services/corridor_service.py` | `forecast_days=3` sat on the 48h boundary for late-UTC queries. | Increased to `forecast_days=4` (96h headroom). | **Fixed** |
+| **Medium** | `RouteMap.tsx` & `RiskLegend.tsx` | Stretched zoom pill, unpinned mobile map resize height, `1280×800` legend vs. attribution overlap. | Added `items-end`, `ResizeObserver` + `h-[440px] lg:h-auto`, and compact `max-w-[320px]` legend. | **Fixed** |
+| **Low** | `frontend/index.html` | Missing favicon caused a `404` console log. | Added inline SVG shield `<link rel="icon">`. | **Fixed** |
 
 ---
 
-## 6. Performance & Bundle Measurements
+## 6. Final Verification & Performance Measurements
 
-- **Frontend Production Build (`tsc -b && vite build`):**
-  - Main bundle: `352.92 kB` (`105.40 kB` gzip)
-  - Lazy-loaded `RouteMap` chunk: `817.89 kB` (`222.77 kB` gzip)
-  - **Chunk Investigation:** Switching from `import * as turf` to named imports (`bbox, featureCollection, lineString`) confirmed Vite already tree-shook `@turf/turf`; ~98% of the `817 kB` chunk is `maplibre-gl` (WebGL renderer + vector tile PBF parser + worker). Keeping `RouteMap` behind `React.lazy` ensures zero impact on initial page load time.
-- **Open-Meteo Live Latency:** `1,514.8 ms` (5-point probe), `2,132.7 ms` (108-point cold corridor), `397.6 ms` (144-point warm browser corridor request, `18,926` bytes).
-- **Backend Unit & API Test Runtime:** `69 passed in 0.92s` (Django `5.2.20`).
-
----
-
-## 7. Final Verification Results (Post-Fix)
-
-- `python backend/manage.py check`: Passed (`0 issues`).
-- `ruff check backend`: `All checks passed!`
-- `pytest backend -v`: **`69 passed`** (mocked HERE/Open-Meteo HTTP transports in integration suite).
-- `npm --prefix frontend run lint`: Passed (`0` errors).
-- `npm --prefix frontend run test`: **`6 passed`** (Vitest + RTL).
-- `npm --prefix frontend run build`: `tsc -b && vite build` exited `0`.
+- **`python backend/manage.py check`:** `System check identified no issues (0 silenced).`
+- **`ruff check backend`:** `All checks passed!`
+- **`pytest backend -v`:** **`71 passed in 2.27s`** (Django `5.2.20`)
+- **`npm --prefix frontend run lint`:** Passed (`0` errors)
+- **`npm --prefix frontend run test`:** **`6 passed (6)`** (Vitest + RTL)
+- **`npm --prefix frontend run build`:** `tsc -b && vite build` passed:
+  - Main bundle: `353.03 kB` (`105.41 kB` gzip)
+  - Lazy `RouteMap` chunk: `817.68 kB` (`222.72 kB` gzip; ~98% is `maplibre-gl`)
 
 ---
 
-## 8. Recommended Demonstration Trip & Limitations
+## 7. Recommended Loom Demonstration Trip & Remaining Limitations
 
-- **Recommended Demo Trip:** **Chicago, IL (`41.8781, -87.6298`) → Detroit, MI (`42.3314, -83.0458`)**, `42,000 lb` cargo, `25-mile` checkpoints (pre-wired in **Load Example Trip**). It crosses a timezone boundary (`America/Chicago` CST → `America/Detroit` EST), exercises Great Lakes corridor winds, and tests the `> 40,000 lb` cargo escalation tier.
-- **Remaining Limitations:** Live HERE Routing v8 and Geocoding calls remain unverified until `HERE_API_KEY` is added to `backend/.env`; Render/Vercel live URLs remain undeployed until authorized; cargo weight models weather wind-load risk rather than legal GVW/bridge permitting; checkpoint & corridor heatmaps remain hourly sampled approximations.
+- **Recommended Loom Trip:** **Chicago, IL → Minneapolis, MN** (`42,000 lb`, `25-mile` checkpoints) or **Chicago, IL → Detroit, MI** (`42,000 lb`, `25-mile` checkpoints). Both return **3 genuine TomTom truck routes**, exercise `segment_spans` ETAs, and display live Open-Meteo corridor weather variation (`Chicago → Detroit` also exercises the CST → EST timezone transition).
+- **Remaining Limitations:** TomTom Freemium quota is 20,000 monthly routing requests; cargo weight models weather wind-load risk rather than legal GVW/bridge permitting; checkpoint & corridor heatmaps use hourly sampled forecasts rather than continuous NWP grids; Render free-tier web services experience cold starts and process-scoped `LocMemCache` resets on restart (mitigated by frontend `route_polylines` fallback).
