@@ -29,6 +29,7 @@ export interface HealthResponse {
   service: string;
   version: string;
   providers: {
+    active_provider?: 'tomtom' | 'here';
     routing_provider: string;
     geocoding_provider: string;
     routing_configured: boolean;

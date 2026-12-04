@@ -11,6 +11,9 @@ export function TopNav({ health, healthError }: TopNavProps) {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
 
   const routingReady = health?.providers.routing_configured;
+  const routingLabel = health?.providers.routing_provider
+    ? `${health.providers.routing_provider} + Open-Meteo`
+    : 'Commercial Truck Routing + Open-Meteo';
 
   return (
     <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900 px-4 text-white">
@@ -34,13 +37,13 @@ export function TopNav({ health, healthError }: TopNavProps) {
       <div className="flex items-center gap-2.5">
         <div className="hidden items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 md:flex">
           <Truck className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-          <span>HERE Truck v8 + Open-Meteo</span>
+          <span>{routingLabel}</span>
           {healthError ? (
             <span className="ml-1 inline-block h-2 w-2 rounded-full bg-red-400" title="Backend offline" />
           ) : routingReady === false ? (
             <span
               className="ml-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
-              title="HERE_API_KEY missing on backend"
+              title="Routing provider API key missing on backend"
             >
               API Key Required
             </span>

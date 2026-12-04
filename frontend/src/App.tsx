@@ -108,8 +108,8 @@ export function Dashboard() {
                 <div>
                   <p className="font-semibold">Analyzing commercial truck corridors...</p>
                   <p className="mt-0.5 text-blue-800">
-                    Calculating HERE truck routes, interpolating mile checkpoints, and matching
-                    hourly Open-Meteo forecasts.
+                    Calculating commercial truck routes, interpolating mile checkpoints, and
+                    matching hourly Open-Meteo forecasts.
                   </p>
                 </div>
               </div>
