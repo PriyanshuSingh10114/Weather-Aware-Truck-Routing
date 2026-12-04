@@ -1,5 +1,5 @@
-import { Clock, Compass, Loader2, Scale, Sparkles } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { ArrowRight, Clock, Edit3, Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { EXAMPLE_TRIP } from '../../constants/risk';
@@ -132,9 +132,18 @@ const tripFormResolver: Resolver<TripFormValues> = async (values) => {
 interface TripPlanningFormProps {
   onSubmitTrip: (request: RouteAnalyzeRequest, originTimezone: string) => void;
   isSubmitting: boolean;
+  isCollapsed?: boolean;
+  onExpand?: () => void;
+  exampleAutoRunCount?: number;
 }
 
-export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFormProps) {
+export function TripPlanningForm({
+  onSubmitTrip,
+  isSubmitting,
+  isCollapsed = false,
+  onExpand,
+  exampleAutoRunCount = 0,
+}: TripPlanningFormProps) {
   const browserTz = useMemo(() => getBrowserTimezone(), []);
   const defaultDt = useMemo(() => getDefaultDepartureDateTime(browserTz), [browserTz]);
 
@@ -158,20 +167,18 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
 
   const origin = watch('origin');
   const destination = watch('destination');
+  const loadWeight = watch('loadWeightLb');
   const checkpointInterval = watch('checkpointIntervalMiles');
   const inferredTimezone = origin?.timezone || browserTz;
 
   const tzOffsetLabel = useMemo(
-    () => origin?.utc_offset ? `UTC${origin.utc_offset}` : formatUtcOffsetLabel(inferredTimezone),
+    () => (origin?.utc_offset ? `UTC${origin.utc_offset}` : formatUtcOffsetLabel(inferredTimezone)),
     [origin?.utc_offset, inferredTimezone]
   );
 
-  // Sync default departure date/time when origin timezone changes and user hasn't customized? Keep user edits intact.
-  useEffect(() => {
-    // Intentionally preserve user-entered date/time when origin changes.
-  }, [inferredTimezone]);
+  const lastAutoRunRef = useRef(0);
 
-  const handleLoadExample = () => {
+  const applyExampleValues = () => {
     const exampleTz = EXAMPLE_TRIP.origin.timezone || browserTz;
     const nextDt = getDefaultDepartureDateTime(exampleTz);
     setValue('origin', EXAMPLE_TRIP.origin, { shouldValidate: true });
@@ -182,7 +189,40 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
     setValue('checkpointIntervalMiles', EXAMPLE_TRIP.checkpointIntervalMiles, {
       shouldValidate: true,
     });
+    return { nextDt, exampleTz };
   };
+
+  const handleLoadExample = () => {
+    applyExampleValues();
+  };
+
+  useEffect(() => {
+    if (exampleAutoRunCount > lastAutoRunRef.current) {
+      lastAutoRunRef.current = exampleAutoRunCount;
+      const { nextDt, exampleTz } = applyExampleValues();
+      onSubmitTrip(
+        {
+          origin: {
+            label: EXAMPLE_TRIP.origin.label,
+            latitude: EXAMPLE_TRIP.origin.latitude,
+            longitude: EXAMPLE_TRIP.origin.longitude,
+            timezone: exampleTz,
+          },
+          destination: {
+            label: EXAMPLE_TRIP.destination.label,
+            latitude: EXAMPLE_TRIP.destination.latitude,
+            longitude: EXAMPLE_TRIP.destination.longitude,
+            timezone: EXAMPLE_TRIP.destination.timezone,
+          },
+          departure_at: buildIsoWithTimezone(nextDt.date, nextDt.time, exampleTz),
+          load_weight_lb: EXAMPLE_TRIP.loadWeightLb,
+          checkpoint_interval_miles: EXAMPLE_TRIP.checkpointIntervalMiles,
+        },
+        exampleTz
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exampleAutoRunCount]);
 
   const onValidSubmit = (values: TripFormValues) => {
     if (!values.origin || !values.destination) return;
@@ -211,85 +251,137 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
     );
   };
 
+  if (isCollapsed && origin && destination && onExpand) {
+    return (
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#101C2C]">
+              <span className="truncate">{origin.city || origin.label}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#0D9488]" aria-hidden="true" />
+              <span className="truncate">{destination.city || destination.label}</span>
+            </div>
+            <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+              {Number(loadWeight || 0).toLocaleString('en-US')} lb cargo · {checkpointInterval} mi
+              intervals · {inferredTimezone}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onExpand}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#101C2C] transition hover:border-[#CBD5E1] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+          >
+            <Edit3 className="h-3 w-3 text-[#0D9488]" aria-hidden="true" />
+            <span>Edit Trip</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit(onValidSubmit)} className="space-y-3.5" noValidate>
+    <form onSubmit={handleSubmit(onValidSubmit)} className="space-y-3" noValidate>
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">Trip Parameters</h2>
+        <h2 className="text-[13px] font-semibold tracking-tight text-[#101C2C]">Route Planner</h2>
         <button
           type="button"
           onClick={handleLoadExample}
           disabled={isSubmitting}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#101C2C] transition hover:border-[#0D9488]/40 hover:bg-[#F0FDFA] hover:text-[#0F766E] disabled:opacity-50"
         >
-          <Sparkles className="h-3 w-3 text-blue-600" aria-hidden="true" />
-          Load Example Trip
+          <Sparkles className="h-3 w-3 text-[#0D9488]" aria-hidden="true" />
+          <span>Load Example Trip</span>
         </button>
       </div>
 
-      <AddressAutocomplete
-        id="origin-input"
-        label="Origin"
-        placeholder="e.g. Chicago, IL"
-        selected={origin as GeocodingResult | null}
-        onSelect={(loc) => setValue('origin', loc, { shouldValidate: true })}
-        error={errors.origin?.message}
-      />
+      {/* Connected Origin / Destination Inputs */}
+      <div className="relative space-y-2.5">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[16px] top-[34px] bottom-[22px] z-10 w-px border-l border-dashed border-slate-300"
+        />
+        <AddressAutocomplete
+          id="origin-input"
+          label="Origin"
+          variant="origin"
+          placeholder="City, address, or freight hub"
+          selected={origin as GeocodingResult | null}
+          onSelect={(loc) => setValue('origin', loc, { shouldValidate: true })}
+          error={errors.origin?.message}
+        />
 
-      <AddressAutocomplete
-        id="destination-input"
-        label="Destination"
-        placeholder="e.g. Detroit, MI"
-        selected={destination as GeocodingResult | null}
-        onSelect={(loc) => setValue('destination', loc, { shouldValidate: true })}
-        error={errors.destination?.message}
-      />
+        <AddressAutocomplete
+          id="destination-input"
+          label="Destination"
+          variant="destination"
+          placeholder="City, address, or terminal"
+          selected={destination as GeocodingResult | null}
+          onSelect={(loc) => setValue('destination', loc, { shouldValidate: true })}
+          error={errors.destination?.message}
+        />
+      </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Departure Schedule & Origin-Local Timezone */}
+      <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="departure-date" className="mb-1 block text-xs font-semibold text-slate-700">
+          <label
+            htmlFor="departure-date"
+            className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]"
+          >
             Departure Date
           </label>
           <input
             id="departure-date"
             type="date"
             {...register('departureDate')}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] text-[#0F172A] tabular-nums transition hover:border-[#CBD5E1] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
           />
           {errors.departureDate && (
-            <p className="mt-1 text-xs text-red-600">{errors.departureDate.message}</p>
+            <p className="mt-1 text-[11px] font-medium text-red-600">
+              {errors.departureDate.message}
+            </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="departure-time" className="mb-1 block text-xs font-semibold text-slate-700">
+          <label
+            htmlFor="departure-time"
+            className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]"
+          >
             Departure Time
           </label>
           <input
             id="departure-time"
             type="time"
             {...register('departureTime')}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] text-[#0F172A] tabular-nums transition hover:border-[#CBD5E1] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
           />
           {errors.departureTime && (
-            <p className="mt-1 text-xs text-red-600">{errors.departureTime.message}</p>
+            <p className="mt-1 text-[11px] font-medium text-red-600">
+              {errors.departureTime.message}
+            </p>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
-        <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-        <span>
-          Departure Timezone:{' '}
-          <strong className="font-semibold text-slate-800">{inferredTimezone}</strong>{' '}
-          <span className="text-slate-500">({tzOffsetLabel})</span>
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] text-[#64748B]">
+        <span className="inline-flex items-center gap-1.5">
+          <Clock className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+          <span>Origin local time</span>
+        </span>
+        <span className="font-medium text-[#101C2C]">
+          {inferredTimezone} <span className="text-[#64748B]">({tzOffsetLabel})</span>
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Cargo Weight & Checkpoint Sampling */}
+      <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="load-weight" className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
-            <Scale className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            <span>Cargo Weight (lb)</span>
+          <label
+            htmlFor="load-weight"
+            className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]"
+          >
+            Cargo Weight (lb)
           </label>
           <input
             id="load-weight"
@@ -298,19 +390,20 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
             max={120000}
             step={500}
             {...register('loadWeightLb', { valueAsNumber: true })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] text-[#0F172A] tabular-nums transition hover:border-[#CBD5E1] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20"
           />
           {errors.loadWeightLb && (
-            <p className="mt-1 text-xs text-red-600">{errors.loadWeightLb.message}</p>
+            <p className="mt-1 text-[11px] font-medium text-red-600">
+              {errors.loadWeightLb.message}
+            </p>
           )}
         </div>
 
         <div>
-          <span className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
-            <Compass className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            <span>Checkpoints</span>
+          <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
+            Checkpoints
           </span>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+          <div className="grid h-9 grid-cols-3 gap-0.5 rounded-lg border border-[#E2E8F0] bg-slate-100 p-0.5">
             {([10, 25, 50] as const).map((interval) => (
               <button
                 key={interval}
@@ -318,10 +411,10 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
                 onClick={() =>
                   setValue('checkpointIntervalMiles', interval, { shouldValidate: true })
                 }
-                className={`rounded-md py-1.5 text-xs font-semibold transition ${
+                className={`rounded-md text-xs font-medium tabular-nums transition ${
                   checkpointInterval === interval
-                    ? 'bg-white text-blue-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white font-semibold text-[#101C2C] shadow-panel'
+                    : 'text-[#64748B] hover:text-[#101C2C]'
                 }`}
               >
                 {interval} mi
@@ -334,10 +427,10 @@ export function TripPlanningForm({ onSubmitTrip, isSubmitting }: TripPlanningFor
       <button
         type="submit"
         disabled={isSubmitting}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 disabled:cursor-not-allowed disabled:bg-blue-400"
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0D9488] px-4 text-[13px] font-semibold text-white shadow-panel transition hover:bg-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0D9488] focus:ring-offset-1 disabled:cursor-not-allowed disabled:bg-teal-600/60"
       >
         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-        <span>{isSubmitting ? 'Analyzing Routes & Weather...' : 'Analyze Routes'}</span>
+        <span>{isSubmitting ? 'Analyzing Weather & Routes...' : 'Analyze Routes'}</span>
       </button>
     </form>
   );

@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface Props {
@@ -21,15 +21,31 @@ export class MapErrorBoundary extends Component<Props, State> {
     console.error('MapErrorBoundary caught error:', error, info.componentStack);
   }
 
+  handleRetry = () => {
+    this.setState({ hasError: false, message: '' });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-full min-h-[380px] flex-col items-center justify-center bg-slate-100 p-6 text-center">
-          <AlertTriangle className="h-8 w-8 text-amber-600" aria-hidden="true" />
-          <p className="mt-2 text-sm font-semibold text-slate-900">
+        <div className="flex h-full min-h-[380px] flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-[#101C2C]">
             Interactive map could not be initialized
           </p>
-          <p className="mt-1 max-w-md text-xs text-slate-600">{this.state.message}</p>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-[#64748B]">
+            {this.state.message}
+          </p>
+          <button
+            type="button"
+            onClick={this.handleRetry}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0F766E]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reload Map
+          </button>
         </div>
       );
     }
