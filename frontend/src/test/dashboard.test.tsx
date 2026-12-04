@@ -1,0 +1,327 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { RiskLegend } from '../components/map/RiskLegend';
+import { RouteComparisonList } from '../components/routes/RouteComparisonList';
+import { TripPlanningForm } from '../components/trip/TripPlanningForm';
+import { ForecastTimeline } from '../components/weather/ForecastTimeline';
+import type { CorridorForecastResponse, RouteAnalysisResponse } from '../types/routing';
+
+function renderWithQuery(ui: React.ReactElement) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
+
+function makeMockAnalysis(overrides?: Partial<RouteAnalysisResponse>): RouteAnalysisResponse {
+  return {
+    analysis_id: 'test-analysis-1',
+    origin: {
+      label: 'Chicago, IL, USA',
+      latitude: 41.8781,
+      longitude: -87.6298,
+      timezone: 'America/Chicago',
+    },
+    destination: {
+      label: 'Detroit, MI, USA',
+      latitude: 42.3314,
+      longitude: -83.0458,
+      timezone: 'America/Detroit',
+    },
+    departure_at_input: '2026-12-05T08:00:00-06:00',
+    departure_at_utc: '2026-12-05T14:00:00+00:00',
+    load_weight_lb: 42000,
+    checkpoint_interval_miles: 25,
+    routes_requested: 3,
+    routes_returned: 2,
+    routes: [
+      {
+        id: 'route-b',
+        name: 'Route B',
+        color: '#0D9488',
+        strategy: 'alternative_1',
+        notices: [],
+        distance_miles: 295,
+        geometry_distance_miles: 294.5,
+        duration_seconds: 18000,
+        destination_eta_utc: '2026-12-05T19:00:00+00:00',
+        eta_method: 'segment_spans',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-87.6298, 41.8781],
+            [-83.0458, 42.3314],
+          ],
+        },
+        risk_segments: [],
+        checkpoints: [],
+        summary: {
+          low_miles: 245,
+          moderate_miles: 50,
+          high_miles: 0,
+          severe_miles: 0,
+          no_travel_miles: 0,
+          unknown_miles: 0,
+          total_distance_miles: 295,
+          known_distance_miles: 295,
+          average_risk: 0.17,
+          average_risk_is_partial: false,
+          max_checkpoint_risk: 'moderate',
+          max_checkpoint_risk_label: 'Moderate',
+          has_no_travel: false,
+          total_checkpoints: 13,
+          known_checkpoints: 13,
+          coverage_percent: 100,
+          is_complete_coverage: true,
+        },
+        is_recommended: true,
+        is_fastest: false,
+        duration_delta_vs_fastest_seconds: 1080,
+        status_badge: 'Recommended',
+      },
+      {
+        id: 'route-a',
+        name: 'Route A',
+        color: '#2563EB',
+        strategy: 'primary',
+        notices: [],
+        distance_miles: 280,
+        geometry_distance_miles: 279.8,
+        duration_seconds: 16920,
+        destination_eta_utc: '2026-12-05T18:42:00+00:00',
+        eta_method: 'segment_spans',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-87.6298, 41.8781],
+            [-83.0458, 42.3314],
+          ],
+        },
+        risk_segments: [],
+        checkpoints: [],
+        summary: {
+          low_miles: 200,
+          moderate_miles: 48,
+          high_miles: 0,
+          severe_miles: 32,
+          no_travel_miles: 0,
+          unknown_miles: 0,
+          total_distance_miles: 280,
+          known_distance_miles: 280,
+          average_risk: 0.51,
+          average_risk_is_partial: false,
+          max_checkpoint_risk: 'severe',
+          max_checkpoint_risk_label: 'Severe',
+          has_no_travel: false,
+          total_checkpoints: 12,
+          known_checkpoints: 12,
+          coverage_percent: 100,
+          is_complete_coverage: true,
+        },
+        is_recommended: false,
+        is_fastest: true,
+        duration_delta_vs_fastest_seconds: 0,
+        status_badge: 'Fastest',
+      },
+    ],
+    recommendation: {
+      recommended_route_id: 'route-b',
+      fastest_route_id: 'route-a',
+      status: 'recommended',
+      explanation:
+        'Route B is recommended because it avoids 32.0 miles of Severe weather exposure compared with Route A, while adding 18 minutes of travel time.',
+      advisory_action: null,
+      ranked_route_ids: ['route-b', 'route-a'],
+    },
+    forecast_coverage: {
+      routes_with_complete_coverage: 2,
+      total_routes: 2,
+      all_complete: true,
+    },
+    warnings: ['Routing provider returned 2 distinct truck-compatible routes for this corridor.'],
+    forecast_reference_time_utc: '2026-12-05T12:00:00+00:00',
+    data_freshness: {
+      generated_at_utc: '2026-12-05T12:05:00+00:00',
+      analysis_latency_ms: 420,
+      weather_cache_ttl_seconds: 900,
+    },
+    attribution: {
+      routing: 'HERE Routing v8',
+      weather: 'Open-Meteo Forecast API',
+      truck_configuration_note: 'Cargo weight only.',
+    },
+    disclaimer: 'Advisory only.',
+    ...overrides,
+  };
+}
+
+describe('TripPlanningForm', () => {
+  it('validates missing origin/destination and invalid load weight', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithQuery(<TripPlanningForm onSubmitTrip={onSubmit} isSubmitting={false} />);
+
+    const weightInput = screen.getByLabelText(/Cargo Weight/i);
+    await user.clear(weightInput);
+    await user.type(weightInput, '-100');
+
+    await user.click(screen.getByRole('button', { name: /Analyze Routes/i }));
+
+    expect(
+      await screen.findByText(/Select a verified origin location from suggestions/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Select a verified destination location from suggestions/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Load weight must be greater than 0 lb/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('populates example trip without fabricating results and submits valid payload', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithQuery(<TripPlanningForm onSubmitTrip={onSubmit} isSubmitting={false} />);
+
+    await user.click(screen.getByRole('button', { name: /Load Example Trip/i }));
+
+    expect(screen.getByDisplayValue('Chicago, IL, USA')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Detroit, MI, USA')).toBeInTheDocument();
+    expect(screen.getByText(/America\/Chicago/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Analyze Routes/i }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].load_weight_lb).toBe(42000);
+    expect(onSubmit.mock.calls[0][0].checkpoint_interval_miles).toBe(25);
+  });
+});
+
+describe('RouteComparisonList', () => {
+  it('displays recommendation explanation and allows route card selection', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const analysis = makeMockAnalysis();
+
+    render(
+      <RouteComparisonList
+        analysis={analysis}
+        selectedRouteId="route-b"
+        onSelectRoute={onSelect}
+        originTimezone="America/Chicago"
+      />
+    );
+
+    expect(screen.getByText(/Route B is recommended/i)).toBeInTheDocument();
+    expect(screen.getByText(/Available Routes: 2 of 3 requested/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Route A/i }));
+    expect(onSelect).toHaveBeenCalledWith('route-a');
+  });
+
+  it('displays prominent No Travel warning when all routes are unsafe', () => {
+    const analysis = makeMockAnalysis({
+      recommendation: {
+        recommended_route_id: null,
+        fastest_route_id: 'route-a',
+        status: 'all_unsafe',
+        explanation: 'All available routes encounter No Travel weather conditions.',
+        advisory_action: 'Delay departure until severe weather clears.',
+        ranked_route_ids: [],
+      },
+    });
+
+    render(
+      <RouteComparisonList
+        analysis={analysis}
+        selectedRouteId="route-a"
+        onSelectRoute={vi.fn()}
+        originTimezone="America/Chicago"
+      />
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /No Travel Warning — No Safe Route Available/i
+    );
+    expect(screen.getByText(/Delay departure until severe weather clears/i)).toBeInTheDocument();
+  });
+});
+
+describe('ForecastTimeline & RiskLegend', () => {
+  it('renders loading, error, and interactive 0-48h slider updates', () => {
+    const onChangeHour = vi.fn();
+    const onRetry = vi.fn();
+
+    const { rerender } = render(
+      <ForecastTimeline
+        isLoading={true}
+        error={null}
+        onRetry={onRetry}
+        hourOffset={0}
+        onChangeHour={onChangeHour}
+        originTimezone="America/Chicago"
+      />
+    );
+    expect(screen.getByText(/Loading corridor forecast/i)).toBeInTheDocument();
+
+    rerender(
+      <ForecastTimeline
+        isLoading={false}
+        error={new Error('Corridor failed')}
+        onRetry={onRetry}
+        hourOffset={0}
+        onChangeHour={onChangeHour}
+        originTimezone="America/Chicago"
+      />
+    );
+    expect(screen.getByText(/Corridor failed/i)).toBeInTheDocument();
+
+    const corridorData: CorridorForecastResponse = {
+      analysis_id: 'test-analysis-1',
+      horizon_hours: 48,
+      forecast_reference_time_utc: '2026-12-05T12:00:00+00:00',
+      timestamps_utc: Array.from({ length: 49 }, (_, i) =>
+        new Date(Date.UTC(2026, 11, 5, 12 + i)).toISOString()
+      ),
+      points: [[-87.6, 41.8]],
+      hourly_risks: Array.from({ length: 49 }, () => [1]),
+      coverage: {
+        corridor_half_width_miles: 15,
+        along_step_miles: 20,
+        point_count: 1,
+        max_budget: 150,
+        available_points: 1,
+        coverage_percent: 100,
+      },
+      load_weight_lb: 42000,
+      attribution: 'Open-Meteo',
+      disclaimer: 'Advisory',
+    };
+
+    rerender(
+      <ForecastTimeline
+        corridorData={corridorData}
+        isLoading={false}
+        error={null}
+        onRetry={onRetry}
+        hourOffset={0}
+        onChangeHour={onChangeHour}
+        originTimezone="America/Chicago"
+      />
+    );
+
+    const slider = screen.getByRole('slider');
+    fireEvent.change(slider, { target: { value: '12' } });
+    expect(onChangeHour).toHaveBeenCalledWith(12);
+  });
+
+  it('renders all six risk tiers including unknown coverage notice', () => {
+    render(<RiskLegend />);
+    expect(screen.getByText('Low')).toBeInTheDocument();
+    expect(screen.getByText('Moderate')).toBeInTheDocument();
+    expect(screen.getByText('High')).toBeInTheDocument();
+    expect(screen.getByText('Severe')).toBeInTheDocument();
+    expect(screen.getByText('No Travel')).toBeInTheDocument();
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+  });
+});
