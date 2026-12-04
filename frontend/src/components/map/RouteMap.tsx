@@ -448,9 +448,6 @@ export function RouteMap({
 
     const map = new MapLibreMap({
       container,
-      style: getMapStyleUrl(initialTheme),
-      transformStyle: (_prev: StyleSpecification | undefined, next: StyleSpecification) =>
-        enhanceBasemapStyle(next, resolvedThemeRef.current),
       ...(analysisRef.current
         ? { center: [-96.5, 38.5] as [number, number], zoom: 3.5 }
         : {
@@ -539,6 +536,13 @@ export function RouteMap({
       if (map.isStyleLoaded() && map.areTilesLoaded()) {
         setTilesSettled(true);
       }
+    });
+
+    // Apply initial enhanced basemap style after listeners are bound (compatible with MapLibre v4 & v5+)
+    map.setStyle(getMapStyleUrl(initialTheme), {
+      diff: false,
+      transformStyle: (_prev: StyleSpecification | undefined, next: StyleSpecification) =>
+        enhanceBasemapStyle(next, resolvedThemeRef.current),
     });
 
     mapRef.current = map;
