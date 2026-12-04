@@ -64,42 +64,42 @@ function buildCheckpointPopupHtml(cp: RouteCheckpoint, timeZone: string): string
   const eta = formatTimestampInZone(cp.eta_utc, timeZone);
 
   return `
-    <div style="min-width:230px;max-width:280px;font-family:Inter,system-ui,sans-serif;font-size:12px;line-height:1.45;color:#0F172A;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:18px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #E2E8F0;">
-        <div>
-          <div style="font-size:12px;font-weight:700;color:#101C2C;">Checkpoint #${cp.index}</div>
-          <div style="font-size:11px;color:#64748B;font-variant-numeric:tabular-nums;">Mile ${cp.distance_miles.toFixed(1)}</div>
+    <div style="min-width:250px;max-width:295px;font-family:Manrope,system-ui,sans-serif;font-size:12px;line-height:1.4;color:#0F172A;">
+      <div style="height:3px;width:100%;background:${meta.color};"></div>
+      <div style="padding:10px 12px;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-right:24px;margin-bottom:6px;">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#0F172A;">Checkpoint #${cp.index}</div>
+            <div style="font-size:11px;color:#64748B;font-variant-numeric:tabular-nums;">Mile ${cp.distance_miles.toFixed(1)} · ETA ${escapeHtml(eta)}</div>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:4px;">
-          <span style="background:${meta.color};color:#fff;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;">
-            ${escapeHtml(meta.label)}
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+          <span style="background:${meta.color};color:#fff;padding:2px 9px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:0.01em;">
+            ${escapeHtml(meta.label)} risk
           </span>
           ${
             cp.risk.load_escalated
-              ? '<span style="background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:700;">Load+</span>'
+              ? '<span style="background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">Load escalated</span>'
               : ''
           }
         </div>
-      </div>
-      <div style="color:#475569;font-size:11px;margin-bottom:8px;">
-        ETA: <strong style="color:#101C2C;font-variant-numeric:tabular-nums;">${escapeHtml(eta)}</strong>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:7px;font-size:11px;margin-bottom:8px;">
-        <div>
-          <div style="color:#64748B;font-size:10px;font-weight:500;">Wind</div>
-          <div style="font-weight:700;color:#101C2C;font-variant-numeric:tabular-nums;">${wind}</div>
-          ${gust ? `<div style="color:#64748B;font-size:10px;font-variant-numeric:tabular-nums;">${gust}</div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:8px;font-size:11px;margin-bottom:8px;">
+          <div>
+            <div style="color:#64748B;font-size:10px;font-weight:500;">Wind</div>
+            <div style="font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;">${wind}</div>
+            ${gust ? `<div style="color:#64748B;font-size:10px;font-variant-numeric:tabular-nums;">${gust}</div>` : ''}
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10px;font-weight:500;">Rain</div>
+            <div style="font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;">${rain}</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10px;font-weight:500;">Snow</div>
+            <div style="font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;">${snow}</div>
+          </div>
         </div>
-        <div>
-          <div style="color:#64748B;font-size:10px;font-weight:500;">Rain</div>
-          <div style="font-weight:700;color:#101C2C;font-variant-numeric:tabular-nums;">${rain}</div>
-        </div>
-        <div>
-          <div style="color:#64748B;font-size:10px;font-weight:500;">Snow</div>
-          <div style="font-weight:700;color:#101C2C;font-variant-numeric:tabular-nums;">${snow}</div>
-        </div>
+        <div style="font-size:11px;color:#475569;line-height:1.45;">${escapeHtml(cp.risk.explanation)}</div>
       </div>
-      <div style="font-size:11px;color:#334155;line-height:1.4;">${escapeHtml(cp.risk.explanation)}</div>
     </div>
   `;
 }
@@ -153,7 +153,7 @@ export function RouteMap({
         [minLng, minLat],
         [maxLng, maxLat],
       ],
-      { padding: { top: 64, bottom: 92, left: 56, right: 56 }, duration: 600, maxZoom: 12 }
+      { padding: { top: 72, bottom: 96, left: 56, right: 56 }, duration: 600, maxZoom: 12 }
     );
   }, [analysis]);
 
@@ -167,7 +167,6 @@ export function RouteMap({
     setMapRetryKey((k) => k + 1);
   }, []);
 
-  // Browser online/offline state tracking
   useEffect(() => {
     const handleOffline = () => {
       if (!styleLoadedRef.current) {
@@ -192,7 +191,7 @@ export function RouteMap({
     };
   }, []);
 
-  // Initialize MapLibre
+  // Initialize MapLibre once
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -209,8 +208,8 @@ export function RouteMap({
     const map = new MapLibreMap({
       container,
       style: DEFAULT_MAP_STYLE_URL,
-      center: [-96.0, 39.2],
-      zoom: 4.0,
+      center: [-96.5, 39.0],
+      zoom: 3.9,
       attributionControl: false,
     });
 
@@ -238,7 +237,7 @@ export function RouteMap({
       map.addSource('route-segments', { type: 'geojson', data: EMPTY_FC });
       map.addSource('route-checkpoints', { type: 'geojson', data: EMPTY_FC });
 
-      // Smooth risk-exact corridor weather field (circle-blur + circle-sort-key preserves exact RiskLevel without KDE stacking)
+      // Smooth risk-exact corridor weather field (circle-blur + circle-sort-key prevents KDE inflation)
       map.addLayer({
         id: 'corridor-heatmap-layer',
         type: 'circle',
@@ -247,34 +246,22 @@ export function RouteMap({
           'circle-sort-key': ['get', 'risk'],
         },
         paint: {
-          'circle-radius': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            3,
-            16,
-            5,
-            26,
-            7,
-            38,
-            10,
-            54,
-          ],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 16, 5, 26, 7, 38, 10, 54],
           'circle-blur': 0.95,
           'circle-opacity': [
             'match',
             ['get', 'risk'],
             0,
-            0.34,
+            0.3,
             1,
-            0.48,
+            0.46,
             2,
             0.58,
             3,
             0.68,
             4,
             0.78,
-            0.34,
+            0.3,
           ],
           'circle-color': [
             'match',
@@ -294,7 +281,7 @@ export function RouteMap({
         },
       });
 
-      // Anchor dots on High+ cells so severe corridors remain legible against feathered halo
+      // Crisp anchor dots on High+ cells so hazards stay unmistakable over terrain/labels
       map.addLayer({
         id: 'corridor-hazard-dots-layer',
         type: 'circle',
@@ -313,24 +300,24 @@ export function RouteMap({
             '#7F1D1D',
             '#EA580C',
           ],
-          'circle-opacity': 0.75,
+          'circle-opacity': 0.8,
         },
       });
 
-      // Visually distinct missing forecast coverage layer
+      // Distinct missing forecast coverage markers
       map.addLayer({
         id: 'corridor-unknown-layer',
         type: 'circle',
         source: 'corridor-unknown',
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4, 9, 6.5],
-          'circle-color': 'rgba(100, 116, 139, 0.25)',
+          'circle-color': 'rgba(100, 116, 139, 0.22)',
           'circle-stroke-color': '#475569',
           'circle-stroke-width': 1.25,
         },
       });
 
-      // Non-color route identity casing: dashed slate for alternatives, solid navy for selected
+      // Dashed slate casing for unselected alternatives, solid deep slate casing for selected route
       map.addLayer({
         id: 'route-outlines-unselected-layer',
         type: 'line',
@@ -341,9 +328,9 @@ export function RouteMap({
           'line-join': 'round',
         },
         paint: {
-          'line-color': '#64748B',
+          'line-color': '#475569',
           'line-width': 5.5,
-          'line-opacity': 0.55,
+          'line-opacity': 0.5,
           'line-dasharray': [2, 1.5],
         },
       });
@@ -358,9 +345,9 @@ export function RouteMap({
           'line-join': 'round',
         },
         paint: {
-          'line-color': '#101C2C',
+          'line-color': '#0F172A',
           'line-width': 10,
-          'line-opacity': 0.9,
+          'line-opacity': 0.92,
         },
       });
 
@@ -380,7 +367,7 @@ export function RouteMap({
         },
       });
 
-      // Checkpoint markers (WebGL circle layer for high performance)
+      // Checkpoint markers
       map.addLayer({
         id: 'route-checkpoints-layer',
         type: 'circle',
@@ -388,12 +375,11 @@ export function RouteMap({
         paint: {
           'circle-radius': ['case', ['get', 'isFocused'], 8.5, 5.5],
           'circle-color': ['get', 'color'],
-          'circle-stroke-color': ['case', ['get', 'isFocused'], '#101C2C', '#FFFFFF'],
+          'circle-stroke-color': ['case', ['get', 'isFocused'], '#0F172A', '#FFFFFF'],
           'circle-stroke-width': ['case', ['get', 'isFocused'], 2.5, 1.75],
         },
       });
 
-      // Click handlers
       for (const routeLayer of [
         'route-segments-layer',
         'route-outlines-selected-layer',
@@ -472,7 +458,6 @@ export function RouteMap({
       return;
     }
 
-    // Order unselected first, selected last so selected draws on top
     const orderedRoutes = [...analysis.routes].sort((a, b) =>
       a.id === selectedRouteId ? 1 : b.id === selectedRouteId ? -1 : 0
     );
@@ -543,7 +528,6 @@ export function RouteMap({
 
     const newMarkers: Marker[] = [];
 
-    // Route identity midpoint pills (non-color label differentiation on map)
     if (analysis.routes.length > 1) {
       orderedRoutes.forEach((route, idx) => {
         const coords = route.geometry.coordinates;
@@ -556,8 +540,8 @@ export function RouteMap({
         const badge = document.createElement('button');
         badge.type = 'button';
         badge.className = isSelected
-          ? 'rounded-full border border-[#101C2C] bg-[#101C2C] px-2 py-0.5 text-[10px] font-semibold text-white shadow-float transition hover:scale-105'
-          : 'rounded-full border border-[#CBD5E1] bg-white/95 px-2 py-0.5 text-[10px] font-medium text-[#334155] shadow-panel transition hover:border-[#0D9488] hover:text-[#101C2C]';
+          ? 'rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-float transition hover:scale-105'
+          : 'rounded-full border border-slate-300 bg-white/95 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 shadow-card transition hover:border-[#0D9488] hover:text-slate-950';
         badge.textContent = isRec ? `${route.name} ★` : route.name;
         badge.setAttribute('aria-label', `Select ${route.name}`);
         badge.addEventListener('click', (e) => {
@@ -565,12 +549,10 @@ export function RouteMap({
           onSelectRouteRef.current(route.id);
         });
 
-        const routeMarker = new Marker({ element: badge }).setLngLat(pt).addTo(map);
-        newMarkers.push(routeMarker);
+        newMarkers.push(new Marker({ element: badge }).setLngLat(pt).addTo(map));
       });
     }
 
-    // Origin & Destination markers
     const createPin = (letter: string, bg: string, title: string) => {
       const el = document.createElement('div');
       el.className =
@@ -582,7 +564,7 @@ export function RouteMap({
     };
 
     const originMarker = new Marker({
-      element: createPin('O', '#101C2C', `Origin: ${analysis.origin.label}`),
+      element: createPin('O', '#0F172A', `Origin: ${analysis.origin.label}`),
     })
       .setLngLat([analysis.origin.longitude, analysis.origin.latitude])
       .addTo(map);
@@ -674,7 +656,7 @@ export function RouteMap({
     }
 
     popupRef.current?.remove();
-    const popup = new Popup({ offset: 12, closeButton: true, maxWidth: '320px' })
+    const popup = new Popup({ offset: 14, closeButton: true, maxWidth: '320px' })
       .setLngLat([focusedCheckpoint.longitude, focusedCheckpoint.latitude])
       .setHTML(buildCheckpointPopupHtml(focusedCheckpoint, originTzRef.current))
       .addTo(map);
@@ -687,13 +669,13 @@ export function RouteMap({
     map.easeTo({
       center: [focusedCheckpoint.longitude, focusedCheckpoint.latitude],
       zoom: Math.max(map.getZoom(), 7.5),
-      padding: { top: 40, bottom: 115, left: 40, right: 40 },
+      padding: { top: 28, bottom: 95, left: 40, right: 40 },
       duration: 450,
     });
   }, [focusedCheckpoint, mapReady]);
 
   return (
-    <div className="relative h-full w-full min-h-[380px] overflow-hidden bg-[#F1F5F9]">
+    <div className="relative h-full w-full min-h-[380px] overflow-hidden bg-slate-100">
       <div
         ref={containerRef}
         data-map-ready={String(mapReady)}
@@ -706,10 +688,10 @@ export function RouteMap({
       {mapStatus === 'loading' && (
         <div
           role="status"
-          className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white/95 px-2.5 py-1 text-[11px] font-medium text-[#101C2C] shadow-panel backdrop-blur-sm"
+          className="pointer-events-none absolute left-4 top-4 z-10 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-card backdrop-blur-sm"
         >
-          <Loader2 className="h-3 w-3 animate-spin text-[#0D9488]" aria-hidden="true" />
-          <span>Loading map basemap...</span>
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0D9488]" aria-hidden="true" />
+          <span>Loading basemap...</span>
         </div>
       )}
 
@@ -718,20 +700,20 @@ export function RouteMap({
           role="alert"
           className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#F8FAFC]/95 p-6 text-center backdrop-blur-sm"
         >
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#101C2C] shadow-panel">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-900 shadow-card">
             {mapStatus === 'offline' ? (
-              <WifiOff className="h-5 w-5 text-[#64748B]" aria-hidden="true" />
+              <WifiOff className="h-5 w-5 text-slate-500" aria-hidden="true" />
             ) : (
               <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" />
             )}
           </div>
-          <h3 className="mt-3 text-sm font-semibold text-[#101C2C]">
+          <h3 className="mt-3 text-sm font-semibold text-slate-900">
             {mapStatus === 'offline' ? 'Network connection offline' : 'Basemap style failed to load'}
           </h3>
-          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#64748B]">
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
             {mapStatus === 'offline'
               ? 'Restore internet connectivity to load vector map tiles and corridor overlays.'
-              : mapErrorMsg || 'Could not retrieve the OpenFreeMap basemap style.'}
+              : mapErrorMsg || 'Could not retrieve the vector basemap style.'}
           </p>
           <button
             type="button"
@@ -739,19 +721,56 @@ export function RouteMap({
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0F766E]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Retry Map
+            Retry map
           </button>
         </div>
       )}
 
-      {/* Top-right Map Controls */}
-      <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-2">
-        <div className="flex flex-col overflow-hidden rounded-lg border border-[#E2E8F0] bg-white/95 shadow-float backdrop-blur-sm">
+      {/* Consolidated Top-Right Map Toolbar */}
+      <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center justify-end gap-2">
+        <div
+          role="group"
+          aria-label="Map data layers"
+          className="flex h-9 items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-float backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            onClick={() => setShowHeatmap((v) => !v)}
+            aria-pressed={showHeatmap}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition ${
+              showHeatmap
+                ? 'bg-[#F0FDFA] text-[#0D9488] ring-1 ring-inset ring-teal-200'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Weather</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCheckpoints((v) => !v)}
+            aria-pressed={showCheckpoints}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition ${
+              showCheckpoints
+                ? 'bg-[#F0FDFA] text-[#0D9488] ring-1 ring-inset ring-teal-200'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Checkpoints</span>
+          </button>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Map zoom and framing"
+          className="flex h-9 items-center overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-float backdrop-blur-sm"
+        >
           <button
             type="button"
             onClick={() => mapRef.current?.zoomIn()}
             aria-label="Zoom in"
-            className="flex h-8 w-8 items-center justify-center border-b border-[#E2E8F0] text-[#334155] transition hover:bg-[#F8FAFC] hover:text-[#101C2C]"
+            className="flex h-9 w-9 items-center justify-center border-r border-slate-200/80 text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -759,7 +778,7 @@ export function RouteMap({
             type="button"
             onClick={() => mapRef.current?.zoomOut()}
             aria-label="Zoom out"
-            className="flex h-8 w-8 items-center justify-center border-b border-[#E2E8F0] text-[#334155] transition hover:bg-[#F8FAFC] hover:text-[#101C2C]"
+            className="flex h-9 w-9 items-center justify-center border-r border-slate-200/80 text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
           >
             <Minus className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -769,44 +788,15 @@ export function RouteMap({
             onClick={fitAllRoutes}
             aria-label="Fit all routes"
             title="Fit all routes"
-            className="flex h-8 w-8 items-center justify-center text-[#334155] transition hover:bg-[#F8FAFC] hover:text-[#101C2C] disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center text-slate-600 transition hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-35"
           >
             <LocateFixed className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-1 rounded-lg border border-[#E2E8F0] bg-white/95 p-1.5 shadow-float backdrop-blur-sm">
-          <button
-            type="button"
-            onClick={() => setShowHeatmap((v) => !v)}
-            aria-pressed={showHeatmap}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition ${
-              showHeatmap
-                ? 'bg-[#F0FDFA] text-[#0D9488] ring-1 ring-inset ring-teal-200'
-                : 'text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#101C2C]'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Weather Field</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowCheckpoints((v) => !v)}
-            aria-pressed={showCheckpoints}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition ${
-              showCheckpoints
-                ? 'bg-[#F0FDFA] text-[#0D9488] ring-1 ring-inset ring-teal-200'
-                : 'text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#101C2C]'
-            }`}
-          >
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Checkpoints</span>
           </button>
         </div>
       </div>
 
       {/* Bottom-left Floating Risk Legend */}
-      <div className="absolute bottom-9 left-3 z-10 max-w-[calc(100%-1.5rem)] xl:bottom-3 xl:max-w-[440px]">
+      <div className="absolute bottom-10 left-4 z-10 max-w-[calc(100%-2rem)] xl:bottom-4 xl:max-w-[440px]">
         <RiskLegend />
       </div>
     </div>

@@ -46,14 +46,14 @@ export function CheckpointDetailsPanel({
   return (
     <section
       aria-label="Route checkpoint weather details"
-      className="border-t border-[#E2E8F0] bg-white"
+      className="border-t border-slate-200/80 bg-white"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <button
           type="button"
           onClick={() => setIsExpanded((v) => !v)}
           aria-expanded={isExpanded}
-          className="flex min-h-[32px] items-center gap-2 text-left text-xs font-semibold text-[#101C2C] transition hover:text-[#0D9488]"
+          className="flex min-h-[32px] items-center gap-2 text-left text-[13px] font-semibold text-slate-900 transition hover:text-[#0D9488]"
         >
           {isExpanded ? (
             <ChevronDown className="h-4 w-4 text-[#0D9488]" aria-hidden="true" />
@@ -61,9 +61,9 @@ export function CheckpointDetailsPanel({
             <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
           )}
           <span>
-            Checkpoint Weather Breakdown — {route.name} ({route.checkpoints.length})
+            Checkpoint breakdown — {route.name} ({route.checkpoints.length})
           </span>
-          <span className="hidden rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-normal text-[#64748B] sm:inline">
+          <span className="hidden rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500 sm:inline">
             ETA: {route.eta_method === 'segment_spans' ? 'Segment spans' : 'Distance proportional'}
           </span>
         </button>
@@ -114,7 +114,7 @@ export function CheckpointDetailsPanel({
       </div>
 
       {isExpanded && (
-        <div className="max-h-72 overflow-y-auto border-t border-[#E2E8F0]">
+        <div className="hc-scroll max-h-72 overflow-y-auto border-t border-slate-200/80">
           {filteredCheckpoints.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-[#64748B]">
               No checkpoints match the active filter.

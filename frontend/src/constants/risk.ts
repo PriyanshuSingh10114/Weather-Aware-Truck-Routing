@@ -84,7 +84,8 @@ export const RISK_ORDER: RiskSlug[] = [
 ];
 
 export const DEFAULT_MAP_STYLE_URL =
-  import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron';
+  import.meta.env.VITE_MAP_STYLE_URL ||
+  'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
 
 export const EXAMPLE_TRIP = {
   origin: {
