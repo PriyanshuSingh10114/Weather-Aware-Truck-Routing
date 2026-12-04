@@ -89,27 +89,47 @@ export async function analyzeRoutes(
 export async function fetchCorridorForecast(
   analysisId: string,
   loadWeightLb: number,
+  fallbackPolylines?: [number, number][][],
   signal?: AbortSignal
 ): Promise<CorridorForecastResponse> {
-  let res: Response;
+  const sendRequest = async (body: Record<string, unknown>) => {
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE_URL}/weather/corridor/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') throw err;
+      throw new ApiClientError(
+        'Corridor forecast network request failed.',
+        'NETWORK_ERROR',
+        true,
+        0
+      );
+    }
+    return handleResponse<CorridorForecastResponse>(res);
+  };
+
   try {
-    res = await fetch(`${API_BASE_URL}/weather/corridor/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        analysis_id: analysisId,
-        load_weight_lb: loadWeightLb,
-      }),
-      signal,
+    return await sendRequest({
+      analysis_id: analysisId,
+      load_weight_lb: loadWeightLb,
     });
   } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiClientError(
-      'Corridor forecast network request failed.',
-      'NETWORK_ERROR',
-      true,
-      0
-    );
+    if (
+      err instanceof ApiClientError &&
+      err.code === 'ANALYSIS_NOT_FOUND' &&
+      fallbackPolylines &&
+      fallbackPolylines.length > 0
+    ) {
+      return sendRequest({
+        route_polylines: fallbackPolylines,
+        load_weight_lb: loadWeightLb,
+      });
+    }
+    throw err;
   }
-  return handleResponse<CorridorForecastResponse>(res);
 }

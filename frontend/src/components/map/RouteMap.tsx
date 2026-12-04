@@ -1,4 +1,4 @@
-import * as turf from '@turf/turf';
+import { bbox, featureCollection, lineString } from '@turf/turf';
 import { Layers, LocateFixed, MapPin, Minus, Plus } from 'lucide-react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -97,9 +97,9 @@ export function RouteMap({
     const map = mapRef.current;
     if (!map || !analysis || analysis.routes.length === 0) return;
 
-    const features = analysis.routes.map((r) => turf.lineString(r.geometry.coordinates));
-    const fc = turf.featureCollection(features);
-    const [minLng, minLat, maxLng, maxLat] = turf.bbox(fc);
+    const features = analysis.routes.map((r) => lineString(r.geometry.coordinates));
+    const fc = featureCollection(features);
+    const [minLng, minLat, maxLng, maxLat] = bbox(fc);
     map.fitBounds(
       [
         [minLng, minLat],
@@ -124,7 +124,12 @@ export function RouteMap({
 
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 
-    map.on('load', () => {
+    map.on('error', (e) => {
+      console.warn('MapLibre runtime warning:', e?.error?.message || e);
+    });
+
+    map.on('style.load', () => {
+      if (map.getSource('corridor-heatmap')) return;
       map.addSource('corridor-heatmap', { type: 'geojson', data: EMPTY_FC });
       map.addSource('corridor-unknown', { type: 'geojson', data: EMPTY_FC });
       map.addSource('route-outlines', { type: 'geojson', data: EMPTY_FC });
@@ -142,18 +147,18 @@ export function RouteMap({
             ['linear'],
             ['get', 'risk'],
             0,
-            0.16,
+            0.08,
             1,
-            0.42,
+            0.32,
             2,
-            0.68,
+            0.58,
             3,
-            0.88,
+            0.85,
             4,
             1.0,
           ],
-          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 9, 1.35],
-          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 18, 6, 30, 10, 44],
+          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 0.35, 7, 0.55, 10, 0.75],
+          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 18, 7, 28, 10, 40],
           'heatmap-opacity': 0.58,
           'heatmap-color': [
             'interpolate',
@@ -161,15 +166,17 @@ export function RouteMap({
             ['heatmap-density'],
             0,
             'rgba(22, 163, 74, 0)',
-            0.15,
-            'rgba(22, 163, 74, 0.45)',
-            0.38,
-            'rgba(217, 119, 6, 0.65)',
-            0.62,
-            'rgba(234, 88, 12, 0.78)',
-            0.82,
-            'rgba(220, 38, 38, 0.86)',
-            1.0,
+            0.03,
+            'rgba(22, 163, 74, 0.38)',
+            0.35,
+            'rgba(22, 163, 74, 0.52)',
+            0.48,
+            'rgba(217, 119, 6, 0.68)',
+            0.66,
+            'rgba(234, 88, 12, 0.8)',
+            0.84,
+            'rgba(220, 38, 38, 0.88)',
+            0.97,
             'rgba(127, 29, 29, 0.94)',
           ],
         },
@@ -269,7 +276,16 @@ export function RouteMap({
 
     mapRef.current = map;
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.resize();
+          })
+        : null;
+    resizeObserver?.observe(container);
+
     return () => {
+      resizeObserver?.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       popupRef.current?.remove();
@@ -487,10 +503,14 @@ export function RouteMap({
 
   return (
     <div className="relative h-full w-full min-h-[380px] overflow-hidden bg-slate-100">
-      <div ref={containerRef} className="h-full w-full" />
+      <div
+        ref={containerRef}
+        data-map-ready={String(mapReady)}
+        className="h-full w-full"
+      />
 
       {/* Top-right Map Controls */}
-      <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
+      <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-2">
         <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-md">
           <button
             type="button"
@@ -547,7 +567,7 @@ export function RouteMap({
       </div>
 
       {/* Bottom-left Floating Risk Legend */}
-      <div className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-6rem)]">
+      <div className="absolute bottom-9 left-3 z-10 max-w-[calc(100%-1.5rem)] sm:bottom-3 sm:max-w-[320px] xl:max-w-[calc(100%-22rem)]">
         <RiskLegend />
       </div>
     </div>

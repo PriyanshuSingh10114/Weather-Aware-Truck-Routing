@@ -8,7 +8,7 @@ export function RiskLegend({ showUnknownNotice = true }: RiskLegendProps) {
   return (
     <div className="rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2 text-[11px] shadow-md backdrop-blur-sm">
       <p className="mb-1.5 font-semibold text-slate-800">Weather Risk Legend</p>
-      <div className="grid grid-cols-3 gap-x-3 gap-y-1 sm:grid-cols-6">
+      <div className="grid grid-cols-3 gap-x-2.5 gap-y-1 xl:grid-cols-6">
         {RISK_ORDER.map((slug) => {
           const meta = RISK_META[slug];
           return (

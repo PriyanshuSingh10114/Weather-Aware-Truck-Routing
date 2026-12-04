@@ -39,9 +39,15 @@ export function Dashboard() {
   const [forecastHour, setForecastHour] = useState(0);
   const [isShowingStaleResults, setIsShowingStaleResults] = useState(false);
 
+  const fallbackPolylines = useMemo(
+    () => activeAnalysis?.routes.map((r) => r.geometry.coordinates) ?? undefined,
+    [activeAnalysis]
+  );
+
   const corridorQuery = useCorridorForecastQuery(
     activeAnalysis?.analysis_id ?? null,
-    activeAnalysis?.load_weight_lb ?? null
+    activeAnalysis?.load_weight_lb ?? null,
+    fallbackPolylines
   );
 
   // When a new analysis succeeds, store it and select recommended (or first) route
@@ -194,7 +200,7 @@ export function Dashboard() {
 
         {/* Primary Map Workspace + Bottom Timeline & Checkpoint Drawer */}
         <main className="flex min-w-0 flex-1 flex-col lg:min-h-0">
-          <div className="relative flex-1 min-h-[400px]">
+          <div className="relative h-[440px] lg:h-auto lg:flex-1 lg:min-h-[400px]">
             <Suspense
               fallback={
                 <div className="flex h-full min-h-[400px] items-center justify-center bg-slate-100 text-xs text-slate-500">

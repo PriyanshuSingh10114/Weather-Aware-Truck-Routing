@@ -37,7 +37,8 @@ export function useAnalyzeRoutesMutation() {
 
 export function useCorridorForecastQuery(
   analysisId: string | null,
-  loadWeightLb: number | null
+  loadWeightLb: number | null,
+  fallbackPolylines?: [number, number][][]
 ) {
   return useQuery<CorridorForecastResponse, Error>({
     queryKey: ['corridor-forecast', analysisId, loadWeightLb],
@@ -45,7 +46,7 @@ export function useCorridorForecastQuery(
       if (!analysisId || loadWeightLb === null) {
         throw new Error('Missing analysis context.');
       }
-      return fetchCorridorForecast(analysisId, loadWeightLb, signal);
+      return fetchCorridorForecast(analysisId, loadWeightLb, fallbackPolylines, signal);
     },
     enabled: Boolean(analysisId && loadWeightLb !== null),
     staleTime: 10 * 60_000,
