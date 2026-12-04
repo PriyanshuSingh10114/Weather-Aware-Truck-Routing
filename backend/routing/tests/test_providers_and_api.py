@@ -251,11 +251,29 @@ def test_tomtom_geocoding_routing_and_factory_selection(settings) -> None:
 
 
 def test_tomtom_auth_and_rate_limit_errors(settings) -> None:
-    from routing.exceptions import ProviderAuthError, ProviderRateLimitError
+    from routing.exceptions import (
+        NoRoutesFoundError,
+        ProviderAuthError,
+        ProviderConfigError,
+        ProviderRateLimitError,
+        ProviderTimeoutError,
+        RoutingProviderError,
+    )
+    from routing.services.route_service import RouteService
+
+    settings.TOMTOM_API_KEY = ""
+    with pytest.raises(ProviderConfigError):
+        TomTomRoutingProvider().fetch_truck_routes(
+            origin_lat=41.8781,
+            origin_lng=-87.6298,
+            destination_lat=42.3314,
+            destination_lng=-83.0458,
+            departure_at_utc=_future_departure(),
+        )
 
     settings.TOMTOM_API_KEY = "bad-key"
 
-    for status_code, exc_type in [(403, ProviderAuthError), (429, ProviderRateLimitError)]:
+    for status_code, exc_type in [(401, ProviderAuthError), (403, ProviderAuthError), (429, ProviderRateLimitError)]:
         client = httpx.Client(
             transport=httpx.MockTransport(lambda req, sc=status_code: httpx.Response(sc))
         )
@@ -268,6 +286,108 @@ def test_tomtom_auth_and_rate_limit_errors(settings) -> None:
                 destination_lng=-83.0458,
                 departure_at_utc=_future_departure(),
             )
+
+    # Timeout handling
+    def timeout_handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=req)
+
+    timeout_client = httpx.Client(transport=httpx.MockTransport(timeout_handler))
+    with pytest.raises(ProviderTimeoutError):
+        TomTomRoutingProvider(client=timeout_client).fetch_truck_routes(
+            origin_lat=41.8781,
+            origin_lng=-87.6298,
+            destination_lat=42.3314,
+            destination_lng=-83.0458,
+            departure_at_utc=_future_departure(),
+        )
+
+    # Malformed non-JSON & missing routes array
+    bad_json_client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, text="<html>error</html>"))
+    )
+    with pytest.raises(RoutingProviderError):
+        TomTomRoutingProvider(client=bad_json_client).fetch_truck_routes(
+            origin_lat=41.8781,
+            origin_lng=-87.6298,
+            destination_lat=42.3314,
+            destination_lng=-83.0458,
+            departure_at_utc=_future_departure(),
+        )
+
+    missing_routes_client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"formatVersion": "0.0.12"}))
+    )
+    with pytest.raises(RoutingProviderError):
+        TomTomRoutingProvider(client=missing_routes_client).fetch_truck_routes(
+            origin_lat=41.8781,
+            origin_lng=-87.6298,
+            destination_lat=42.3314,
+            destination_lng=-83.0458,
+            departure_at_utc=_future_departure(),
+        )
+
+    # Empty / missing route fields -> NoRoutesFoundError
+    empty_fields_client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(
+                200,
+                json={"routes": [{"summary": None, "legs": [{"points": [{"latitude": "bad"}]}]}]},
+            )
+        )
+    )
+    with pytest.raises(NoRoutesFoundError):
+        TomTomRoutingProvider(client=empty_fields_client).fetch_truck_routes(
+            origin_lat=41.8781,
+            origin_lng=-87.6298,
+            destination_lat=42.3314,
+            destination_lng=-83.0458,
+            departure_at_utc=_future_departure(),
+        )
+
+    # Fewer than 3 routes & duplicate route deduplication in RouteService
+    dup_route_payload = {
+        "routes": [
+            {
+                "summary": {"lengthInMeters": 450000, "travelTimeInSeconds": 16200},
+                "legs": [
+                    {
+                        "summary": {"lengthInMeters": 450000, "travelTimeInSeconds": 16200},
+                        "points": [
+                            {"latitude": 41.8781, "longitude": -87.6298},
+                            {"latitude": 42.05, "longitude": -85.5},
+                            {"latitude": 42.3314, "longitude": -83.0458},
+                        ],
+                    }
+                ],
+            },
+            {
+                "summary": {"lengthInMeters": 450100, "travelTimeInSeconds": 16220},
+                "legs": [
+                    {
+                        "summary": {"lengthInMeters": 450100, "travelTimeInSeconds": 16220},
+                        "points": [
+                            {"latitude": 41.8781, "longitude": -87.6298},
+                            {"latitude": 42.05, "longitude": -85.5},
+                            {"latitude": 42.3314, "longitude": -83.0458},
+                        ],
+                    }
+                ],
+            },
+        ]
+    }
+    dup_client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=dup_route_payload))
+    )
+    prepared, warnings = RouteService(provider=TomTomRoutingProvider(client=dup_client)).get_routes(
+        origin_lat=41.8781,
+        origin_lng=-87.6298,
+        destination_lat=42.3314,
+        destination_lng=-83.0458,
+        departure_at_utc=_future_departure(),
+    )
+    assert len(prepared) == 1
+    assert len(warnings) == 1
+    assert "1 distinct truck-compatible route" in warnings[0]
 
 
 def test_wsgi_and_asgi_applications_importable() -> None:
