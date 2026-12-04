@@ -591,3 +591,42 @@ def test_provider_errors_mapped_cleanly(settings) -> None:
             resp = client.post("/api/v1/routes/analyze/", data=json.dumps(payload), content_type="application/json")
             assert resp.status_code == expected_status
             assert resp.json()["error"]["code"] == expected_code
+
+
+def test_serializer_rejects_invalid_timezone_and_oversized_corridor_polylines() -> None:
+    client = APIClient()
+    dep = _future_departure()
+
+    bad_tz_payload = {
+        "origin": {
+            "label": "New York, NY, USA",
+            "latitude": 40.713,
+            "longitude": -74.007,
+            "timezone": "America/Not_A_Real_Zone",
+        },
+        "destination": {
+            "label": "Boston, MA, USA",
+            "latitude": 42.358,
+            "longitude": -71.058,
+            "timezone": "America/New_York",
+        },
+        "departure_at": dep.isoformat(),
+        "load_weight_lb": 42000,
+        "checkpoint_interval_miles": 25,
+    }
+    resp = client.post(
+        "/api/v1/routes/analyze/",
+        data=json.dumps(bad_tz_payload),
+        content_type="application/json",
+    )
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    huge_poly = [[-87.6, 41.8] for _ in range(5001)]
+    bad_corridor = client.post(
+        "/api/v1/weather/corridor/",
+        data=json.dumps({"route_polylines": [huge_poly], "load_weight_lb": 42000}),
+        content_type="application/json",
+    )
+    assert bad_corridor.status_code == 400
+    assert bad_corridor.json()["error"]["code"] == "VALIDATION_ERROR"

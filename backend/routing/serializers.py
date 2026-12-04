@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from rest_framework import serializers
 
@@ -35,6 +36,18 @@ class LocationPointSerializer(serializers.Serializer):
         if not math.isfinite(value):
             raise serializers.ValidationError("Longitude must be a finite number.")
         return value
+
+    def validate_timezone(self, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        try:
+            ZoneInfo(cleaned)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise serializers.ValidationError(f"Unsupported IANA timezone '{cleaned}'.") from exc
+        return cleaned
 
 
 class RouteAnalyzeRequestSerializer(serializers.Serializer):
@@ -111,6 +124,7 @@ class CorridorForecastRequestSerializer(serializers.Serializer):
                 max_length=2,
             ),
             min_length=2,
+            max_length=5000,
         ),
         min_length=1,
         max_length=3,

@@ -8,6 +8,7 @@ import { MapErrorBoundary } from '../components/map/MapErrorBoundary';
 import { RiskLegend } from '../components/map/RiskLegend';
 import { CheckpointDetailsPanel } from '../components/routes/CheckpointDetailsPanel';
 import { RouteComparisonList } from '../components/routes/RouteComparisonList';
+import { AddressAutocomplete } from '../components/trip/AddressAutocomplete';
 import { TripPlanningForm } from '../components/trip/TripPlanningForm';
 import { ForecastTimeline } from '../components/weather/ForecastTimeline';
 import { ThemeProvider } from '../hooks/useTheme';
@@ -16,6 +17,7 @@ import type {
   HealthResponse,
   RouteAnalysisResponse,
 } from '../types/routing';
+import { buildIsoWithTimezone } from '../utils/datetime';
 import { enhanceBasemapStyle, ensureCustomSourcesAndLayers } from '../utils/mapStyle';
 import { THEME_STORAGE_KEY } from '../utils/theme';
 
@@ -315,7 +317,7 @@ describe('ForecastTimeline & RiskLegend', () => {
         originTimezone="America/Chicago"
       />
     );
-    expect(screen.getByText(/Loading 48h corridor grid/i)).toBeInTheDocument();
+    expect(screen.getByText(/Loading hourly weather conditions/i)).toBeInTheDocument();
 
     rerender(
       <ForecastTimeline
@@ -327,7 +329,7 @@ describe('ForecastTimeline & RiskLegend', () => {
         originTimezone="America/Chicago"
       />
     );
-    expect(screen.getByText(/Corridor failed/i)).toBeInTheDocument();
+    expect(screen.getByText(/Unable to load the weather forecast/i)).toBeInTheDocument();
 
     const corridorData: CorridorForecastResponse = {
       analysis_id: 'test-analysis-1',
@@ -444,41 +446,185 @@ describe('TopNav & ErrorBoundary & CheckpointDetails', () => {
 });
 
 describe('Theme System & Basemap Restoration', () => {
-  it('persists Light, Dark, and System theme selection in localStorage and DOM', async () => {
+  it('migrates legacy system preference cleanly and exposes strictly Light and Dark theme controls', async () => {
     const user = userEvent.setup();
-    window.localStorage.clear();
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system');
 
-    const listeners: ((e: MediaQueryListEvent) => void)[] = [];
     const matchMediaMock = vi.fn().mockImplementation((query: string) => ({
       matches: true,
       media: query,
-      addEventListener: (_evt: string, cb: (e: MediaQueryListEvent) => void) => listeners.push(cb),
+      addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }));
     vi.stubGlobal('matchMedia', matchMediaMock);
 
+    const onResetApp = vi.fn();
     render(
       <ThemeProvider>
-        <TopNav />
+        <TopNav onResetApp={onResetApp} />
       </ThemeProvider>
     );
 
-    // Default System with OS prefers-color-scheme: dark
+    // Migrated legacy 'system' with OS dark preference -> 'dark', no System button exposed
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(screen.queryByRole('radio', { name: /System/i })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: /Light theme/i }));
+    await user.click(screen.getByRole('radio', { name: /Light mode/i }));
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(document.documentElement.dataset.theme).toBe('light');
 
-    await user.click(screen.getByRole('radio', { name: /Dark theme/i }));
+    await user.click(screen.getByRole('radio', { name: /Dark mode/i }));
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
 
-    await user.click(screen.getByRole('radio', { name: /System theme/i }));
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    // Logo/wordmark button acts as interactive home/reset trigger while preserving theme
+    await user.click(screen.getByRole('button', { name: /HaulCast home — reset trip planner/i }));
+    expect(onResetApp).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+
+    vi.unstubAllGlobals();
+  });
+
+  it('displays context-aware Forecast Explorer messages across lifecycle states and validates calendar dates', () => {
+    const baseProps = {
+      isLoading: false,
+      error: null,
+      onRetry: vi.fn(),
+      hourOffset: 0,
+      onChangeHour: vi.fn(),
+      originTimezone: 'America/Chicago',
+    };
+
+    const { rerender } = render(
+      <ForecastTimeline {...baseProps} hasOrigin={false} hasDestination={false} isAnalysisLoading={false} />
+    );
+    expect(screen.getByText('Select your origin to start planning a trip.')).toBeInTheDocument();
+
+    rerender(
+      <ForecastTimeline {...baseProps} hasOrigin={true} hasDestination={false} isAnalysisLoading={false} />
+    );
+    expect(screen.getByText('Choose your destination to continue.')).toBeInTheDocument();
+
+    rerender(
+      <ForecastTimeline {...baseProps} hasOrigin={true} hasDestination={true} isAnalysisLoading={false} />
+    );
+    expect(screen.getByText('Analyze your routes to unlock the 48-hour forecast.')).toBeInTheDocument();
+
+    rerender(
+      <ForecastTimeline {...baseProps} hasOrigin={true} hasDestination={true} isAnalysisLoading={true} />
+    );
+    expect(screen.getByText('Preparing your route weather forecast...')).toBeInTheDocument();
+
+    rerender(
+      <ForecastTimeline {...baseProps} isLoading={true} hasOrigin={true} hasDestination={true} isAnalysisLoading={false} />
+    );
+    expect(screen.getByText('Loading hourly weather conditions...')).toBeInTheDocument();
+
+    rerender(
+      <ForecastTimeline {...baseProps} error={new Error('Timeout')} hasOrigin={true} hasDestination={true} />
+    );
+    expect(screen.getByText('Unable to load the weather forecast.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+
+    expect(() => buildIsoWithTimezone('2026-02-30', '08:00', 'America/Chicago')).toThrow(
+      /Invalid calendar date/i
+    );
+  });
+
+  it('supports keyboard navigation, Enter selection, blur validation hint, and metadata clearing in AddressAutocomplete', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        query: 'Seattle',
+        attribution: 'TomTom Search v2',
+        results: [
+          {
+            id: 'sea-1',
+            label: 'Seattle, WA, USA',
+            latitude: 47.6062,
+            longitude: -122.3321,
+            timezone: 'America/Los_Angeles',
+            utc_offset: '-08:00',
+            country_code: 'USA',
+            state_code: 'WA',
+            city: 'Seattle',
+          },
+          {
+            id: 'sea-2',
+            label: 'SeaTac, WA, USA',
+            latitude: 47.4489,
+            longitude: -122.2889,
+            timezone: 'America/Los_Angeles',
+            utc_offset: '-08:00',
+            country_code: 'USA',
+            state_code: 'WA',
+            city: 'SeaTac',
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onSelect = vi.fn();
+    const { rerender } = renderWithQuery(
+      <AddressAutocomplete
+        id="test-origin"
+        label="Origin"
+        placeholder="Enter origin"
+        selected={null}
+        onSelect={onSelect}
+      />
+    );
+
+    const input = screen.getByLabelText('Origin');
+    await user.click(input);
+    await user.type(input, 'Seattle');
+
+    await waitFor(() => expect(screen.getByText('SeaTac, WA, USA')).toBeInTheDocument());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ label: 'SeaTac, WA, USA' }));
+
+    // Simulate editing an already-selected address invalidating coordinates and blurring without re-selecting
+    rerender(
+      <AddressAutocomplete
+        id="test-origin"
+        label="Origin"
+        placeholder="Enter origin"
+        selected={{
+          id: 'sea-2',
+          label: 'SeaTac, WA, USA',
+          latitude: 47.4489,
+          longitude: -122.2889,
+          timezone: 'America/Los_Angeles',
+          utc_offset: '-08:00',
+          country_code: 'USA',
+          state_code: 'WA',
+          city: 'SeaTac',
+        }}
+        onSelect={onSelect}
+      />
+    );
+    await user.type(input, 'x');
+    expect(onSelect).toHaveBeenCalledWith(null);
+
+    rerender(
+      <AddressAutocomplete
+        id="test-origin"
+        label="Origin"
+        placeholder="Enter origin"
+        selected={null}
+        onSelect={onSelect}
+      />
+    );
+    await user.tab();
+    await user.tab();
+    await waitFor(() =>
+      expect(screen.getByText('Select a location from the suggestions list.')).toBeInTheDocument()
+    );
 
     vi.unstubAllGlobals();
   });
