@@ -6,10 +6,10 @@ interface RiskLegendProps {
 
 export function RiskLegend({ showUnknownNotice = true }: RiskLegendProps) {
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-[11px] shadow-float backdrop-blur-sm">
+    <div className="rounded-xl border border-hc-border bg-hc-surface/95 px-3.5 py-2.5 text-[11px] shadow-float backdrop-blur-sm">
       <div className="mb-1.5 flex items-center justify-between gap-3">
-        <p className="font-semibold tracking-tight text-slate-900">Weather risk scale</p>
-        <span className="hidden text-[10px] font-medium text-slate-500 sm:inline">
+        <p className="font-semibold tracking-tight text-hc-text">Weather risk scale</p>
+        <span className="hidden text-[10px] font-medium text-hc-muted sm:inline">
           ETA-matched
         </span>
       </div>
@@ -23,23 +23,23 @@ export function RiskLegend({ showUnknownNotice = true }: RiskLegendProps) {
               <span
                 className={`inline-block h-2.5 w-2.5 shrink-0 ${
                   isUnknown
-                    ? 'rounded-full border border-dashed border-slate-600'
+                    ? 'rounded-full border border-dashed border-slate-500 dark:border-slate-400'
                     : isNoTravel
-                      ? 'rounded-[3px] ring-1 ring-rose-950/30'
+                      ? 'rounded-[3px] ring-1 ring-rose-950/40 dark:ring-rose-400/50'
                       : 'rounded-full'
                 }`}
                 style={{
-                  backgroundColor: isUnknown ? 'rgba(100, 116, 139, 0.22)' : meta.color,
+                  backgroundColor: isUnknown ? 'rgba(100, 116, 139, 0.25)' : meta.color,
                 }}
                 aria-hidden="true"
               />
-              <span className="whitespace-nowrap font-medium text-slate-700">{meta.label}</span>
+              <span className="whitespace-nowrap font-medium text-hc-text">{meta.label}</span>
             </div>
           );
         })}
       </div>
       {showUnknownNotice && (
-        <p className="mt-1.5 border-t border-slate-100 pt-1 text-[10px] leading-snug text-slate-500">
+        <p className="mt-1.5 border-t border-hc-border pt-1 text-[10px] leading-snug text-hc-muted">
           Dashed slate indicates missing forecast coverage (never classified as Low).
         </p>
       )}

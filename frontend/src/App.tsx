@@ -91,12 +91,12 @@ export function Dashboard() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 lg:h-screen lg:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-hc-bg text-hc-text lg:h-screen lg:overflow-hidden">
       <TopNav health={health} healthLoading={healthLoading} healthError={healthError} />
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-        {/* Left Route Planning & Comparison Sidebar (380-420px, 24px padding) */}
-        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200/80 bg-white lg:min-h-0 lg:w-[400px] lg:border-b-0 lg:border-r xl:w-[416px]">
+        {/* Left Route Planning & Comparison Sidebar (400-416px desktop, 24px padding) */}
+        <aside className="flex w-full shrink-0 flex-col border-b border-hc-border bg-hc-surface lg:min-h-0 lg:w-[400px] lg:border-b-0 lg:border-r xl:w-[416px]">
           <div className="hc-scroll flex-1 space-y-4 p-6 lg:overflow-y-auto">
             <TripPlanningForm
               onSubmitTrip={handleSubmitTrip}
@@ -108,16 +108,16 @@ export function Dashboard() {
             {/* Loading Progress & Structural Skeleton */}
             {analyzeMutation.isPending && (
               <div role="status" className="space-y-3">
-                <div className="flex items-start gap-3 rounded-xl border border-teal-200/80 bg-[#F0FDFA]/60 p-4 text-xs">
+                <div className="flex items-start gap-3 rounded-xl border border-hc-accent/30 bg-hc-accent-soft p-4 text-xs">
                   <Loader2
-                    className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-[#0D9488]"
+                    className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-hc-accent"
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-hc-text">
                       Evaluating commercial freight corridors...
                     </p>
-                    <p className="mt-0.5 text-slate-600">
+                    <p className="mt-0.5 text-hc-muted">
                       Fetching TomTom truck routes and ETA-aligned Open-Meteo forecasts.
                     </p>
                   </div>
@@ -125,8 +125,8 @@ export function Dashboard() {
 
                 {!activeAnalysis && (
                   <div className="space-y-2.5" aria-hidden="true">
-                    <div className="h-24 animate-pulse rounded-xl border border-slate-200/80 bg-slate-100/70" />
-                    <div className="h-24 animate-pulse rounded-xl border border-slate-200/80 bg-slate-100/50" />
+                    <div className="h-24 animate-pulse rounded-xl border border-hc-border bg-hc-elevated/80" />
+                    <div className="h-24 animate-pulse rounded-xl border border-hc-border bg-hc-elevated/60" />
                   </div>
                 )}
               </div>
@@ -136,13 +136,16 @@ export function Dashboard() {
             {analyzeMutation.isError && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900"
+                className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-200"
               >
                 <div className="flex items-start gap-2.5">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="font-semibold">Route analysis failed</p>
-                    <p className="mt-0.5 leading-relaxed text-red-800">
+                    <p className="mt-0.5 leading-relaxed text-red-800 dark:text-red-300">
                       {analyzeMutation.error.message}
                     </p>
                   </div>
@@ -152,8 +155,11 @@ export function Dashboard() {
 
             {/* Previous Trip Stale Banner */}
             {isShowingStaleResults && activeAnalysis && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-200">
+                <ShieldAlert
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+                  aria-hidden="true"
+                />
                 <span>
                   Showing results from your previous trip ({activeAnalysis.origin.label} →{' '}
                   {activeAnalysis.destination.label}) because the latest request failed.
@@ -163,7 +169,7 @@ export function Dashboard() {
 
             {/* Route Comparison Results or Compact Onboarding */}
             {activeAnalysis ? (
-              <div className="border-t border-slate-200/80 pt-5">
+              <div className="border-t border-hc-border pt-4">
                 <RouteComparisonList
                   analysis={activeAnalysis}
                   selectedRouteId={selectedRoute?.id ?? ''}
@@ -175,13 +181,13 @@ export function Dashboard() {
                 />
 
                 {/* Attribution & Truck Configuration Note */}
-                <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-[11px] leading-relaxed text-slate-500">
-                  <p className="flex items-center gap-1.5 font-semibold text-slate-800">
-                    <Info className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+                <div className="mt-4 rounded-xl border border-hc-border bg-hc-elevated/70 p-3.5 text-[11px] leading-relaxed text-hc-muted">
+                  <p className="flex items-center gap-1.5 font-semibold text-hc-text">
+                    <Info className="h-3.5 w-3.5 text-hc-accent" aria-hidden="true" />
                     <span>Methodology &amp; data sources</span>
                   </p>
                   <p className="mt-1">{activeAnalysis.attribution.truck_configuration_note}</p>
-                  <p className="mt-1 tabular-nums text-slate-500">
+                  <p className="mt-1 tabular-nums text-hc-muted">
                     {activeAnalysis.attribution.routing} · {activeAnalysis.attribution.weather} ·{' '}
                     {activeAnalysis.data_freshness.analysis_latency_ms} ms
                   </p>
@@ -189,19 +195,15 @@ export function Dashboard() {
               </div>
             ) : (
               !analyzeMutation.isPending && (
-                <div className="border-t border-slate-200/80 pt-5">
-                  <div className="space-y-2.5 text-xs text-slate-600">
+                <div className="border-t border-hc-border pt-4">
+                  <div className="space-y-2 text-xs text-hc-muted">
                     <div className="flex items-center gap-2.5">
-                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#0D9488]" aria-hidden="true" />
-                      <span>
-                        Weather conditions matched cleanly to each mile-marker arrival ETA.
-                      </span>
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-hc-accent" aria-hidden="true" />
+                      <span>ETA-aligned forecasts across 10, 25, or 50 mi checkpoints.</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <Wind className="h-3.5 w-3.5 shrink-0 text-[#0D9488]" aria-hidden="true" />
-                      <span>
-                        Cargo weight automatically escalates crosswind hazard thresholds.
-                      </span>
+                      <Wind className="h-3.5 w-3.5 shrink-0 text-hc-accent" aria-hidden="true" />
+                      <span>Automatic crosswind escalation for cargo over 30k / 40k lb.</span>
                     </div>
                   </div>
                 </div>
@@ -209,20 +211,20 @@ export function Dashboard() {
             )}
           </div>
 
-          <div className="border-t border-slate-200/80 bg-slate-50/70 px-6 py-2.5 text-[11px] leading-snug text-slate-500">
+          <div className="border-t border-hc-border bg-hc-elevated/60 px-6 py-2.5 text-[11px] leading-snug text-hc-muted">
             Forecasts support dispatch planning and do not replace DOT closures or driver judgment.
           </div>
         </aside>
 
         {/* Primary Map Workspace + Forecast Explorer & Checkpoint Drawer */}
-        <main className="flex min-w-0 flex-1 flex-col bg-[#F8FAFC] lg:min-h-0">
+        <main className="flex min-w-0 flex-1 flex-col bg-hc-bg lg:min-h-0">
           <div className="relative h-[440px] sm:h-[480px] lg:h-auto lg:min-h-[300px] lg:flex-1">
             <MapErrorBoundary>
               <Suspense
                 fallback={
-                  <div className="flex h-full min-h-[380px] items-center justify-center bg-slate-100 text-xs font-medium text-slate-500">
+                  <div className="flex h-full min-h-[380px] items-center justify-center bg-hc-elevated text-xs font-medium text-hc-muted">
                     <Loader2
-                      className="mr-2 h-4 w-4 animate-spin text-[#0D9488]"
+                      className="mr-2 h-4 w-4 animate-spin text-hc-accent"
                       aria-hidden="true"
                     />
                     Initializing map canvas...

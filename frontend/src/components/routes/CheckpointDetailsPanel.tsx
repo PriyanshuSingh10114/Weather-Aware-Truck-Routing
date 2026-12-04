@@ -46,24 +46,24 @@ export function CheckpointDetailsPanel({
   return (
     <section
       aria-label="Route checkpoint weather details"
-      className="border-t border-slate-200/80 bg-white"
+      className="border-t border-hc-border bg-hc-surface"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <button
           type="button"
           onClick={() => setIsExpanded((v) => !v)}
           aria-expanded={isExpanded}
-          className="flex min-h-[32px] items-center gap-2 text-left text-[13px] font-semibold text-slate-900 transition hover:text-[#0D9488]"
+          className="flex min-h-[32px] items-center gap-2 text-left text-[13px] font-semibold text-hc-text transition hover:text-hc-accent"
         >
           {isExpanded ? (
-            <ChevronDown className="h-4 w-4 text-[#0D9488]" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 text-hc-accent" aria-hidden="true" />
           ) : (
-            <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronUp className="h-4 w-4 text-hc-muted" aria-hidden="true" />
           )}
           <span>
             Checkpoint breakdown — {route.name} ({route.checkpoints.length})
           </span>
-          <span className="hidden rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500 sm:inline">
+          <span className="hidden rounded-md border border-hc-border bg-hc-elevated px-2 py-0.5 text-[11px] font-medium text-hc-muted sm:inline">
             ETA: {route.eta_method === 'segment_spans' ? 'Segment spans' : 'Distance proportional'}
           </span>
         </button>
@@ -72,7 +72,7 @@ export function CheckpointDetailsPanel({
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-hc-muted"
                 aria-hidden="true"
               />
               <input
@@ -81,11 +81,11 @@ export function CheckpointDetailsPanel({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter #, risk, reason..."
                 aria-label="Filter checkpoints"
-                className="h-8 w-44 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] pl-8 pr-2 text-xs text-[#0F172A] placeholder-slate-400 focus:border-[#0D9488] focus:bg-white focus:outline-none"
+                className="h-8 w-44 rounded-lg border border-hc-border bg-hc-elevated pl-8 pr-2 text-xs text-hc-text placeholder:text-hc-muted focus:border-hc-accent focus:bg-hc-surface focus:outline-none"
               />
             </div>
 
-            <div className="flex flex-wrap rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-[11px]">
+            <div className="flex flex-wrap rounded-lg border border-hc-border bg-hc-elevated p-0.5 text-[11px]">
               {(
                 [
                   ['all', 'All'],
@@ -99,10 +99,10 @@ export function CheckpointDetailsPanel({
                   key={key}
                   type="button"
                   onClick={() => setRiskFilter(key)}
-                  className={`rounded px-2 py-1 font-medium transition ${
+                  className={`rounded-md px-2 py-1 font-medium transition ${
                     riskFilter === key
-                      ? 'bg-white text-[#0D9488] shadow-panel'
-                      : 'text-[#64748B] hover:text-[#101C2C]'
+                      ? 'bg-hc-surface text-hc-accent shadow-panel'
+                      : 'text-hc-muted hover:text-hc-text'
                   }`}
                 >
                   {label}
@@ -114,15 +114,15 @@ export function CheckpointDetailsPanel({
       </div>
 
       {isExpanded && (
-        <div className="hc-scroll max-h-72 overflow-y-auto border-t border-slate-200/80">
+        <div className="hc-scroll max-h-72 overflow-y-auto border-t border-hc-border">
           {filteredCheckpoints.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+            <div className="px-4 py-6 text-center text-xs text-hc-muted">
               No checkpoints match the active filter.
             </div>
           ) : (
             <>
               {/* Mobile card list (< sm) */}
-              <div className="divide-y divide-slate-100 sm:hidden">
+              <div className="divide-y divide-hc-border sm:hidden">
                 {filteredCheckpoints.map((cp) => {
                   const isFocused = cp.id === focusedCheckpointId;
                   return (
@@ -131,18 +131,18 @@ export function CheckpointDetailsPanel({
                       type="button"
                       onClick={() => onSelectCheckpoint(cp)}
                       className={`w-full px-4 py-3 text-left transition ${
-                        isFocused ? 'bg-[#F0FDFA]' : 'hover:bg-slate-50'
+                        isFocused ? 'bg-hc-accent-soft' : 'hover:bg-hc-elevated/60'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="font-mono font-semibold text-[#101C2C]">
+                          <span className="font-mono font-semibold text-hc-text">
                             CP-{cp.index}
                           </span>
-                          <span className="text-[#64748B] tabular-nums">
+                          <span className="text-hc-muted tabular-nums">
                             {formatMiles(cp.distance_miles)}
                           </span>
-                          <span className="text-[#64748B] tabular-nums">
+                          <span className="text-hc-muted tabular-nums">
                             · {formatTimestampInZone(cp.eta_utc, originTimezone)}
                           </span>
                         </div>
@@ -152,7 +152,7 @@ export function CheckpointDetailsPanel({
                           loadEscalated={cp.risk.load_escalated}
                         />
                       </div>
-                      <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-slate-700 tabular-nums">
+                      <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-hc-text tabular-nums">
                         <span>
                           Wind:{' '}
                           <strong>
@@ -178,7 +178,7 @@ export function CheckpointDetailsPanel({
                           </strong>
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-[#64748B]">{cp.risk.explanation}</p>
+                      <p className="mt-1 text-[11px] text-hc-muted">{cp.risk.explanation}</p>
                     </button>
                   );
                 })}
@@ -186,8 +186,8 @@ export function CheckpointDetailsPanel({
 
               {/* Desktop & tablet table (>= sm) */}
               <table className="hidden w-full border-collapse text-left text-xs sm:table">
-                <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                  <tr className="border-b border-[#E2E8F0]">
+                <thead className="sticky top-0 z-10 bg-hc-elevated text-[10px] font-semibold uppercase tracking-wider text-hc-muted">
+                  <tr className="border-b border-hc-border">
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">Mile</th>
                     <th className="px-3 py-2">ETA</th>
@@ -198,7 +198,7 @@ export function CheckpointDetailsPanel({
                     <th className="px-3 py-2">Assessment</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 tabular-nums">
+                <tbody className="divide-y divide-hc-border/60 tabular-nums">
                   {filteredCheckpoints.map((cp) => {
                     const isFocused = cp.id === focusedCheckpointId;
                     return (
@@ -206,45 +206,45 @@ export function CheckpointDetailsPanel({
                         key={cp.id}
                         onClick={() => onSelectCheckpoint(cp)}
                         className={`cursor-pointer transition ${
-                          isFocused ? 'bg-[#F0FDFA]' : 'hover:bg-slate-50'
+                          isFocused ? 'bg-hc-accent-soft' : 'hover:bg-hc-elevated/60'
                         }`}
                       >
-                        <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-[#101C2C]">
+                        <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-hc-text">
                           CP-{cp.index}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                        <td className="whitespace-nowrap px-3 py-2 text-hc-text">
                           {formatMiles(cp.distance_miles)}
                         </td>
                         <td
-                          className="whitespace-nowrap px-3 py-2 text-slate-700"
+                          className="whitespace-nowrap px-3 py-2 text-hc-text"
                           title={formatUtcTimestamp(cp.eta_utc)}
                         >
                           {formatTimestampInZone(cp.eta_utc, originTimezone)}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                        <td className="whitespace-nowrap px-3 py-2 text-hc-text">
                           <span className="inline-flex items-center gap-1">
-                            <Wind className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                            <Wind className="h-3 w-3 text-hc-muted" aria-hidden="true" />
                             {cp.weather.wind_speed_mph !== null
                               ? `${cp.weather.wind_speed_mph.toFixed(1)} mph`
                               : 'N/A'}
                             {cp.weather.wind_gust_mph !== null && (
-                              <span className="text-[10px] text-[#64748B]">
+                              <span className="text-[10px] text-hc-muted">
                                 (g {cp.weather.wind_gust_mph.toFixed(0)})
                               </span>
                             )}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                        <td className="whitespace-nowrap px-3 py-2 text-hc-text">
                           <span className="inline-flex items-center gap-1">
-                            <CloudRain className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                            <CloudRain className="h-3 w-3 text-hc-muted" aria-hidden="true" />
                             {cp.weather.rain_in_per_hr !== null
                               ? `${cp.weather.rain_in_per_hr.toFixed(2)} in/h`
                               : 'N/A'}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                        <td className="whitespace-nowrap px-3 py-2 text-hc-text">
                           <span className="inline-flex items-center gap-1">
-                            <CloudSnow className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                            <CloudSnow className="h-3 w-3 text-hc-muted" aria-hidden="true" />
                             {cp.weather.snow_in_per_hr !== null
                               ? `${cp.weather.snow_in_per_hr.toFixed(2)} in/h`
                               : 'N/A'}
@@ -257,7 +257,7 @@ export function CheckpointDetailsPanel({
                             loadEscalated={cp.risk.load_escalated}
                           />
                         </td>
-                        <td className="min-w-[220px] px-3 py-2 text-[11px] text-[#64748B]">
+                        <td className="min-w-[220px] px-3 py-2 text-[11px] text-hc-muted">
                           {cp.risk.explanation}
                         </td>
                       </tr>

@@ -49,23 +49,23 @@ export function RouteComparisonList({
     <div className="space-y-3">
       {/* Decision Summary Callout */}
       {recommendation.status === 'recommended' ? (
-        <div className="rounded-xl border border-teal-200/90 bg-[#F0FDFA]/80 p-3.5">
+        <div className="rounded-xl border border-hc-accent/30 bg-hc-accent-soft p-3.5">
           <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0D9488] text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-hc-accent text-hc-accent-ink">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 text-xs leading-relaxed">
-              <p className="text-[13px] font-bold tracking-tight text-slate-950">
+              <p className="text-[13px] font-bold tracking-tight text-hc-text">
                 Recommended corridor decision
               </p>
-              <p className="mt-1 text-slate-700">{recommendation.explanation}</p>
+              <p className="mt-1 text-hc-muted dark:text-slate-200">{recommendation.explanation}</p>
             </div>
           </div>
         </div>
       ) : recommendation.status === 'all_unsafe' ? (
         <div
           role="alert"
-          className="rounded-xl border border-rose-900 bg-[#7F1D1D] p-4 text-white shadow-card"
+          className="rounded-xl border border-rose-800 bg-[#7F1D1D] p-4 text-white shadow-card"
         >
           <div className="flex items-start gap-3">
             <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-rose-200" aria-hidden="true" />
@@ -83,15 +83,20 @@ export function RouteComparisonList({
       ) : (
         <div
           role="alert"
-          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-100"
         >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+              aria-hidden="true"
+            />
             <div>
               <p className="text-[13px] font-semibold">Insufficient forecast coverage</p>
               <p className="mt-1">{recommendation.explanation}</p>
               {recommendation.advisory_action && (
-                <p className="mt-1.5 font-medium text-amber-800">{recommendation.advisory_action}</p>
+                <p className="mt-1.5 font-medium text-amber-800 dark:text-amber-300">
+                  {recommendation.advisory_action}
+                </p>
               )}
             </div>
           </div>
@@ -100,11 +105,11 @@ export function RouteComparisonList({
 
       {/* Corridor Coverage / Route Count Advisories */}
       {warnings.length > 0 && (
-        <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-600">
-          <p className="font-semibold text-slate-900">
+        <div className="rounded-xl border border-hc-border bg-hc-elevated/70 px-3.5 py-2.5 text-xs text-hc-muted">
+          <p className="font-semibold text-hc-text">
             Available routes: {routes_returned} of {routes_requested} requested
           </p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-slate-500">
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-hc-muted">
             {warnings.map((w, idx) => (
               <li key={idx}>{w}</li>
             ))}
@@ -124,18 +129,18 @@ export function RouteComparisonList({
             route.status_badge === 'No Travel'
               ? 'border-rose-900 bg-[#7F1D1D] text-white font-semibold'
               : isRecommended
-                ? 'border-[#0D9488] bg-[#0D9488] text-white font-semibold'
+                ? 'border-hc-accent bg-hc-accent text-hc-accent-ink font-semibold'
                 : isFastestOnly
-                  ? 'border-amber-200 bg-amber-50 text-amber-800 font-semibold'
-                  : 'border-slate-200 bg-slate-100 text-slate-600 font-medium';
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300 font-semibold'
+                  : 'border-hc-border bg-hc-elevated text-hc-muted font-medium';
 
           const cardToneClass = isSelected
             ? isRecommended
-              ? 'border-[#0D9488] bg-white ring-2 ring-[#0D9488]/20 shadow-card'
-              : 'border-slate-900 bg-white ring-2 ring-slate-900/10 shadow-card'
+              ? 'border-hc-accent bg-hc-surface ring-2 ring-hc-accent/25 shadow-card'
+              : 'border-hc-text bg-hc-surface ring-2 ring-hc-text/15 shadow-card'
             : isRecommended
-              ? 'border-teal-300 bg-[#F0FDFA]/30 hover:border-[#0D9488]'
-              : 'border-slate-200/90 bg-white hover:border-slate-300';
+              ? 'border-hc-accent/50 bg-hc-accent-soft/40 hover:border-hc-accent'
+              : 'border-hc-border bg-hc-surface hover:border-hc-border-strong';
 
           return (
             <button
@@ -143,7 +148,7 @@ export function RouteComparisonList({
               type="button"
               onClick={() => onSelectRoute(route.id)}
               aria-pressed={isSelected}
-              className={`group w-full rounded-xl border p-3.5 text-left transition focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 ${cardToneClass}`}
+              className={`group w-full rounded-xl border p-3.5 text-left transition focus:outline-none focus:ring-2 focus:ring-hc-accent/30 ${cardToneClass}`}
             >
               {/* Header row */}
               <div className="flex items-start justify-between gap-2">
@@ -153,7 +158,7 @@ export function RouteComparisonList({
                     style={{ backgroundColor: route.color }}
                     aria-hidden="true"
                   />
-                  <span className="text-[15px] font-bold tracking-tight text-slate-950">
+                  <span className="text-[15px] font-bold tracking-tight text-hc-text">
                     {route.name}
                   </span>
                   <Badge className={statusBadgeClass}>
@@ -166,36 +171,38 @@ export function RouteComparisonList({
                     <span>{route.status_badge}</span>
                   </Badge>
                   {isRecommended && route.is_fastest && (
-                    <Badge className="border-slate-200 bg-white text-slate-600">Fastest</Badge>
+                    <Badge className="border-hc-border bg-hc-elevated text-hc-muted">
+                      Fastest
+                    </Badge>
                   )}
                 </div>
 
                 {!route.is_fastest && (
-                  <span className="shrink-0 text-xs font-semibold text-slate-500 tabular-nums">
+                  <span className="shrink-0 text-xs font-semibold text-hc-muted tabular-nums">
                     {formatDurationDelta(route.duration_delta_vs_fastest_seconds)}
                   </span>
                 )}
               </div>
 
               {/* Primary trip metrics */}
-              <div className="mt-3 grid grid-cols-[0.85fr_0.8fr_1.35fr] items-baseline gap-2">
+              <div className="mt-2.5 grid grid-cols-[0.85fr_0.8fr_1.35fr] items-baseline gap-2">
                 <div>
-                  <span className="block text-[11px] font-medium text-slate-500">Duration</span>
-                  <span className="mt-0.5 block text-[17px] font-bold tracking-tight text-slate-950 tabular-nums">
+                  <span className="block text-[11px] font-medium text-hc-muted">Duration</span>
+                  <span className="mt-0.5 block text-[17px] font-bold tracking-tight text-hc-text tabular-nums">
                     {formatDuration(route.duration_seconds)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-medium text-slate-500">Distance</span>
-                  <span className="mt-0.5 block text-[15px] font-semibold text-slate-800 tabular-nums">
+                  <span className="block text-[11px] font-medium text-hc-muted">Distance</span>
+                  <span className="mt-0.5 block text-[15px] font-semibold text-hc-text tabular-nums">
                     {Math.round(route.distance_miles).toLocaleString('en-US')} mi
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-medium text-slate-500">
+                  <span className="block text-[11px] font-medium text-hc-muted">
                     Destination ETA
                   </span>
-                  <span className="mt-0.5 block whitespace-nowrap text-[13px] font-semibold text-slate-800 tabular-nums">
+                  <span className="mt-0.5 block whitespace-nowrap text-[13px] font-semibold text-hc-text tabular-nums">
                     {formatTimestampInZone(
                       route.destination_eta_utc,
                       analysis.destination.timezone || originTimezone
@@ -205,10 +212,10 @@ export function RouteComparisonList({
               </div>
 
               {/* Risk & Coverage telemetry strip */}
-              <div className="mt-3 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] tabular-nums">
+              <div className="mt-2.5 grid grid-cols-4 gap-2 rounded-lg bg-hc-elevated/80 px-2.5 py-2 text-[11px] tabular-nums">
                 <div>
-                  <span className="block text-[10px] font-medium text-slate-500">Avg risk</span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="block text-[10px] font-medium text-hc-muted">Avg risk</span>
+                  <span className="font-semibold text-hc-text">
                     {route.summary.average_risk !== null
                       ? route.summary.average_risk.toFixed(2)
                       : 'N/A'}
@@ -216,30 +223,36 @@ export function RouteComparisonList({
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-medium text-slate-500">High</span>
+                  <span className="block text-[10px] font-medium text-hc-muted">High</span>
                   <span
                     className={`font-semibold ${
-                      route.summary.high_miles > 0 ? 'text-orange-700' : 'text-slate-700'
+                      route.summary.high_miles > 0
+                        ? 'text-orange-700 dark:text-orange-400'
+                        : 'text-hc-text'
                     }`}
                   >
                     {formatMiles(route.summary.high_miles)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-medium text-slate-500">Severe</span>
+                  <span className="block text-[10px] font-medium text-hc-muted">Severe</span>
                   <span
                     className={`font-semibold ${
-                      route.summary.severe_miles > 0 ? 'text-red-700' : 'text-slate-700'
+                      route.summary.severe_miles > 0
+                        ? 'text-red-700 dark:text-red-400'
+                        : 'text-hc-text'
                     }`}
                   >
                     {formatMiles(route.summary.severe_miles)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-medium text-slate-500">Coverage</span>
+                  <span className="block text-[10px] font-medium text-hc-muted">Coverage</span>
                   <span
                     className={`font-semibold ${
-                      route.summary.is_complete_coverage ? 'text-emerald-700' : 'text-amber-700'
+                      route.summary.is_complete_coverage
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
                     {route.summary.coverage_percent.toFixed(0)}%
@@ -248,14 +261,14 @@ export function RouteComparisonList({
               </div>
 
               {route.summary.no_travel_miles > 0 && (
-                <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-900 tabular-nums">
+                <div className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-900 tabular-nums dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
                   No Travel Exposure: {formatMiles(route.summary.no_travel_miles)}
                 </div>
               )}
 
               {/* Segmented risk bar */}
               <div
-                className="mt-3 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100"
+                className="mt-2.5 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-hc-elevated"
                 role="img"
                 aria-label={`${route.name} weather risk distribution across ${formatMiles(route.distance_miles)}`}
               >
@@ -268,7 +281,7 @@ export function RouteComparisonList({
                 ))}
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-hc-muted">
                 <div className="flex flex-wrap gap-2.5 tabular-nums">
                   {RISK_ORDER.map((slug) => {
                     const miles =
@@ -297,7 +310,7 @@ export function RouteComparisonList({
                 </div>
                 <span
                   className={`font-semibold ${
-                    isSelected ? 'text-[#0D9488]' : 'text-slate-500 group-hover:text-slate-900'
+                    isSelected ? 'text-hc-accent' : 'text-hc-muted group-hover:text-hc-text'
                   }`}
                 >
                   {isSelected ? 'Selected' : 'Inspect →'}
