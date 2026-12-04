@@ -1,103 +1,153 @@
-# HaulCast — Weather-Aware Commercial Truck Routing Platform
+<div align="center">
 
-HaulCast ("Weather intelligence for every mile") is a full-stack geospatial operations dashboard that helps truck drivers and dispatchers evaluate commercial truck routes against **ETA-aligned hourly weather forecasts** and **cargo-weight wind escalation rules**, complete with an interactive **0–48 hour weather corridor heatmap**.
+# haulcast
 
-Built for the Spotter AI Full Stack Developer coding assessment.
+**Weather intelligence for every mile across commercial freight corridors.**
 
----
+[![CI Pipeline](https://github.com/PriyanshuSingh10114/Weather-Aware-Truck-Routing/actions/workflows/ci.yml/badge.svg)](https://github.com/PriyanshuSingh10114/Weather-Aware-Truck-Routing/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5.2_LTS-092E20?style=flat&logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/DRF-3.15-A30000?style=flat)
+![React](https://img.shields.io/badge/React-18.3-149ECA?style=flat&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=flat&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?style=flat&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
+![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-4.7-396CB2?style=flat&logo=maplibre&logoColor=white)
+<br />
+![TomTom Truck API](https://img.shields.io/badge/Routing-TomTom_Truck_v1-DF1B12?style=flat)
+![Open-Meteo](https://img.shields.io/badge/Weather-Open--Meteo_API-F59E0B?style=flat)
+![OpenFreeMap](https://img.shields.io/badge/Basemap-OpenFreeMap-0F766E?style=flat)
+![Backend Tests](https://img.shields.io/badge/Pytest-72_passed-16A34A?style=flat&logo=pytest&logoColor=white)
+![Frontend Tests](https://img.shields.io/badge/Vitest-15_passed-16A34A?style=flat&logo=vitest&logoColor=white)
+![Ruff](https://img.shields.io/badge/Lint-Ruff_%26_ESLint-4B32C3?style=flat)
 
-## Live Deployment, Walkthrough & Screenshots
+[User Guide](#user--dispatch-operations-guide) • [Architecture](#architecture--project-structure) • [Local Setup](#local-development-setup) • [Risk Methodology](#weather-risk--recommendation-methodology) • [Deployment](#production-deployment-render--vercel) • [Author](#author--maintainer)
 
-- **Live Application URL:** *Pending deployment authorization (Render + Vercel configurations included).*
-- **Loom Walkthrough Script:** [`docs/loom-script.md`](docs/loom-script.md) *(recorded URL pending deployment).*
-- **QA Verification Report:** [`QA_REPORT.md`](QA_REPORT.md)
-
-### Verified Unmocked Dashboard Screenshots (TomTom + Open-Meteo)
-- Desktop (`1440×900`): [`docs/screenshots/desktop-1440x900.png`](docs/screenshots/desktop-1440x900.png)
-- Checkpoint Popup & Details (`1440×900`): [`docs/screenshots/checkpoint-popup-1440x900.png`](docs/screenshots/checkpoint-popup-1440x900.png)
-- Desktop (`1280×800`): [`docs/screenshots/desktop-1280x800.png`](docs/screenshots/desktop-1280x800.png)
-- Mobile (`390×844`): [`docs/screenshots/mobile-390x844.png`](docs/screenshots/mobile-390x844.png)
-
----
-
-## Technology Stack
-
-### Frontend (`frontend/`)
-- **React 18** + **Vite** + **TypeScript** (`strict: true`)
-- **Tailwind CSS** + **Lucide React**
-- **MapLibre GL JS** (WebGL risk-colored polylines, checkpoint layer, corridor heatmap) + **OpenFreeMap Positron** vector tiles
-- **Turf.js** (`@turf/turf`) for route bounding-box fitting
-- **TanStack Query** for API caching & request cancellation
-- **React Hook Form + Zod** for strict client-side validation
-- **date-fns** + `Intl.DateTimeFormat` for IANA timezone conversion
-- **Vitest + React Testing Library**
-
-### Backend (`backend/`)
-- **Python 3.12** + **Django 5.2 LTS** + **Django REST Framework**
-- **HTTPX** (connection pooling, timeouts, bounded retries)
-- **flexpolyline** for HERE Flexible Polyline decoding
-- **Django LocMemCache** with configurable TTLs
-- **Gunicorn** + **WhiteNoise** + **django-cors-headers**
-- **pytest + pytest-django + Ruff**
-
-### External Providers
-- **Routing (Dual-Provider Abstraction):**
-  - **TomTom Truck Routing v1** (`travelMode=truck`, `maxAlternatives=2`, `instructionsType=coded`, `avoid=tollRoads` fallback) — **free-tier friendly default**
-  - **HERE Routing API v8** (`transportMode=truck`, `alternatives=2`, `spans=duration,length,truckAttributes`) — optional alternative via `ROUTING_PROVIDER=here`
-- **Geocoding:** **TomTom Search API v2** (`timeZone=iana` + cached Open-Meteo `timezone=auto` fallback) or **HERE Geocoding & Search API v1**
-- **Weather:** **Open-Meteo Forecast API** (`/v1/forecast`)
+</div>
 
 ---
 
-## Architecture
+## Overview
 
-See [`docs/architecture.md`](docs/architecture.md) and [`docs/api.md`](docs/api.md) for full system diagrams and API schemas.
+**HaulCast** is a full-stack commercial truck routing and weather intelligence platform built for the Spotter AI Full Stack Developer assessment. It enables freight dispatchers and commercial drivers to evaluate real truck-compatible corridors against **ETA-aligned hourly weather forecasts**, **cargo-weight crosswind escalation**, and an interactive **0–48 hour corridor risk explorer** in both Light and Dark modes.
+
+Rather than relying on destination-only forecasts or synthetic demo routes, HaulCast places spatial checkpoints along genuine truck routes, interpolates exact passage timestamps in UTC, fetches batched hourly meteorological series from Open-Meteo, conservatively isolates unknown coverage gaps, and computes transparent, explainable route recommendations.
+
+---
+
+## Visual Showcase (Light & Dark Modes)
+
+| National Basemap & Trip Planner (Light) | National Basemap & Trip Planner (Dark) |
+|---|---|
+| ![Light Initial View](docs/screenshots/redesign/light-01-initial-1440x900.png) | ![Dark Initial View](docs/screenshots/redesign/dark-01-initial-1440x900.png) |
+
+| Analyzed Truck Corridors & Heatmap (Light) | Analyzed Truck Corridors & Heatmap (Dark) |
+|---|---|
+| ![Light Analyzed Corridors](docs/screenshots/redesign/light-03-analyzed-1440x900.png) | ![Dark Analyzed Corridors](docs/screenshots/redesign/dark-03-analyzed-1440x900.png) |
+
+| Checkpoint Weather Popup (Light) | +24h Forecast Timeline & Popup (Dark) |
+|---|---|
+| ![Light Checkpoint Popup](docs/screenshots/redesign/light-04-popup-1440x900.png) | ![Dark Timeline Popup](docs/screenshots/redesign/dark-04-popup-timeline24h-1440x900.png) |
+
+---
+
+## Key Features
+
+- **Genuine Commercial Truck Routing:** Integrates **TomTom Truck Routing API v1** (`travelMode=truck`, `maxAlternatives=2`, coded guidance spans, plus distinct toll-avoidance and eco fallback passes) with zero synthetic routes, alongside an optional **HERE Routing API v8** adapter (`ROUTING_PROVIDER=here`).
+- **Verified Autocomplete & Timezone Sync:** **TomTom Search API v2** (`typeahead=true`, IANA timezone lookup with cached Open-Meteo fallback) ensures origin-local departures work seamlessly even when the dispatcher's browser is in another timezone.
+- **ETA-Aligned Weather & Cargo Load Escalation:** Places checkpoints every `10`, `25`, or `50` miles via WGS84 Haversine distance, interpolates exact passage times, and scores wind, rain, snowfall, and cargo weight (`> 30,000 lb` and `> 40,000 lb` escalation tiers).
+- **Zero-API-Call 0–48h Forecast Explorer:** Independently fetches a deduplicated corridor grid (`±15 mi`, capped at `150` points) and supports instant `0–48h` scrubbing and `Play / Pause / Reset` playback completely client-side.
+- **Map-First Dual-Theme UI:** Custom-enhanced **OpenFreeMap** (`positron` & `dark`) vector styles with nationwide state borders, interstate networks, waterways, city labels from `z3+`, interactive Light/Dark switcher, and single-click Logo home/reset.
+- **Resilient & Hardened:** Bounded timeouts/retries, stale-request abort cancellation, CSRF/HSTS/SSL deployment hardening, MapLibre-compatible CSP headers, and comprehensive E2E + unit test coverage ([FUNCTIONAL_QA_REPORT.md](FUNCTIONAL_QA_REPORT.md)).
+
+---
+
+## User & Dispatch Operations Guide
+
+### 1. Planning a Trip & Selecting Locations
+1. Enter a city, street address, highway hub, or postal code in **Origin** and **Destination**.
+2. Navigate suggestions with **`ArrowDown` / `ArrowUp`**, press **`Enter`** (or click) to select verified coordinates, or press **`Escape`** to close the menu.
+   - *Tip:* Editing a selected address invalidates old coordinates so stale locations are never submitted; tabbing away without selecting prompts you inline.
+3. Click the circular **Swap (`⇅`)** button beside the inputs to reverse Origin and Destination (including coordinates and timezone metadata).
+4. Once an **Origin** is chosen, HaulCast displays the **Origin timezone** banner and automatically updates an unedited schedule to `+1 hour` in that origin's local clock.
+5. Need a quick demo? Click **`Load example trip (Chicago → Detroit)`** to populate a validated freight corridor.
+
+### 2. Schedule, Cargo Weight & Checkpoint Spacing
+- **Departure Date & Time:** Evaluated in the **Origin timezone** (valid from `-2 hours` past tolerance up to `+144 hours` / 6-day hourly forecast horizon). Destination ETAs automatically render in the **Destination timezone**.
+- **Cargo Weight (`lb`):** Must be greater than `0` up to `120,000 lb`. Exceeding `30,000 lb` or `40,000 lb` triggers strict wind-risk escalation (see [Risk Methodology](#weather-risk--recommendation-methodology)).
+- **Checkpoint Spacing:** Choose **`10 mi`**, **`25 mi`** *(default)*, or **`50 mi`** intervals along each route.
+- Click **`Analyze routes`** (the sidebar displays realistic card skeletons while preserving your trip inputs during evaluation).
+
+### 3. Comparing Corridors & Inspecting Checkpoints
+- **Route Cards (`Route A / B / C`):** Shows **Recommended**, **Fastest**, **No Travel**, or **Incomplete Forecast** badges, total duration delta, distance, destination ETA, average risk score, high/severe mileage, forecast coverage `%`, and proportional risk distribution bar.
+- **Map Interactions:**
+  - Click any route card or clickable floating pill (`Route A ★`, `Route B`, `Route C`) on the map to switch active routes.
+  - Toggle **`Weather`** (corridor heatmap) and **`Checkpoints`** (color-coded pins) independently from the top-right toolbar.
+  - Use **`+` / `−`** to zoom and **`Fit all routes`** (`⌖`) to re-center all corridors.
+  - Click any checkpoint pin on the map—or any row in **`Checkpoint breakdown`** below the map—to open the telemetry popup (wind speed/gusts, rainfall, snowfall, load escalation badge, and plain-English reason).
+- **Filtering Checkpoints:** Expand **`Checkpoint breakdown`** to search by `#`, risk tier, or reason, or filter quickly with **`All`**, **`Mod+`**, **`High+`**, **`Load+`**, and **`Unknown`**.
+
+### 4. Using the 0–48h Forecast Explorer & App Controls
+- The bottom **Forecast explorer** guides each step before analysis and activates once corridor data loads (`Explore weather conditions over the next 48 hours.`).
+- Scrub the slider (`0h`–`48h`), click tick labels (`0h`, `12h`, `24h`, `36h`, `48h`), or press **`Play` / `Pause`** and **`Reset (↺)`**. *Note: Corridor preview timestamps anchor to the latest Open-Meteo hourly forecast release, whereas route card rankings remain pinned to checkpoint departure ETAs.*
+- If corridor loading fails independently, your analyzed routes stay intact and a inline **`Retry`** button recovers the grid.
+- **Edit Trip / App Reset:** Click **`Edit trip`** to tweak parameters without losing values, or click the **`haulcast`** logo in the navbar at any time to abort pending requests and reset the workspace cleanly (while preserving your Light/Dark mode choice).
+
+---
+
+## Architecture & Project Structure
+
+See [`docs/architecture.md`](docs/architecture.md) and [`docs/api.md`](docs/api.md) for system architecture diagrams, sequence flows, and complete JSON request/response schemas.
 
 ```text
-routeshield/
+Weather-Aware-Truck-Routing/
 ├── backend/
-│   ├── config/                # Django settings, URLs, WSGI/ASGI
+│   ├── config/                # Django 5.2 settings, URLs, WSGI/ASGI & prod security config
 │   ├── routing/
-│   │   ├── providers/         # Abstract base + HERE & Open-Meteo clients
-│   │   ├── services/          # Geocoding, routing, checkpoints, weather, corridor, analysis
-│   │   ├── engine/            # Pure risk engine, aggregation, lexicographical recommendation
-│   │   ├── tests/             # 67 unit & integration tests
-│   │   ├── serializers.py
-│   │   ├── views.py
+│   │   ├── providers/         # Abstract base + TomTom (default), HERE (optional), Open-Meteo clients
+│   │   ├── services/          # Geocoding, routing, checkpoints, weather, corridor grid, orchestrator
+│   │   ├── engine/            # Pure deterministic risk matrix, segment aggregation & recommendation
+│   │   ├── tests/             # 72 unit & integration tests (pytest + pytest-django)
+│   │   ├── serializers.py     # Strict input/timezone/polyline validation
+│   │   ├── views.py           # Throttled REST API v1 views
 │   │   └── urls.py
 │   ├── manage.py
-│   ├── pyproject.toml
+│   ├── pyproject.toml         # Ruff + pytest configuration
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
 │   ├── src/
-│   │   ├── components/        # Layout, trip form, MapLibre map, route cards, timeline
-│   │   ├── hooks/
-│   │   ├── services/
-│   │   ├── types/
-│   │   ├── utils/
-│   │   ├── constants/
-│   │   └── test/
-│   ├── vercel.json
+│   │   ├── components/        # Layout/TopNav, TripPlanningForm, RouteMap, RouteComparisonList, ForecastTimeline
+│   │   ├── hooks/             # TanStack Query hooks (abort & retry) & Light/Dark ThemeProvider
+│   │   ├── services/          # Fetch API client with timeout + error envelope normalization
+│   │   ├── types/             # TypeScript API contracts
+│   │   ├── utils/             # IANA datetime, MapLibre style enhancement, formatters, theme
+│   │   ├── constants/         # Risk tokens, example trip, map style URLs
+│   │   └── test/              # 15 Vitest + React Testing Library tests
+│   ├── index.html             # Pre-render theme boot script & favicon
+│   ├── vercel.json            # SPA rewrites + security & MapLibre CSP headers
 │   └── .env.example
 ├── docs/
 │   ├── architecture.md
 │   ├── api.md
-│   └── loom-script.md
-├── .github/workflows/ci.yml
-├── render.yaml
-└── IMPLEMENTATION_PLAN.md
+│   ├── loom-script.md
+│   └── screenshots/redesign/  # Verified Light & Dark multi-viewport captures
+├── .github/workflows/ci.yml   # GitHub Actions CI (Backend Ruff/Django/pytest + Frontend ESLint/Vitest/tsc/build)
+├── FUNCTIONAL_QA_REPORT.md    # Comprehensive functional, E2E, security & performance audit report
+├── QA_REPORT.md               # Live API & geospatial math audit report
+└── render.yaml                # Render Blueprint deployment spec
 ```
 
 ---
 
-## Local Setup
+## Local Development Setup
 
-### 1. Obtain External API Credentials
-1. Create a free developer account at [developer.tomtom.com](https://developer.tomtom.com/) and copy your API Key with **Search API** and **Routing API** enabled (or optionally use a HERE Platform API key with `ROUTING_PROVIDER=here`).
-2. Open-Meteo (`/v1/forecast`) and OpenFreeMap Positron (`https://tiles.openfreemap.org/styles/positron`) require no API keys for evaluation.
+### Prerequisites
+- **Python 3.12+**
+- **Node.js 22+** and **npm**
+- A free developer API key from [developer.tomtom.com](https://developer.tomtom.com/) with **Search API** and **Routing API** enabled *(or optionally a HERE Platform key with `ROUTING_PROVIDER=here`)*. Open-Meteo (`/v1/forecast`) and OpenFreeMap (`tiles.openfreemap.org`) require no API key.
 
-### 2. Backend Setup
+### 1. Backend Setup
 
 #### Windows (PowerShell)
 ```powershell
@@ -106,34 +156,33 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Edit backend\.env and set TOMTOM_API_KEY (or HERE_API_KEY) and DJANGO_SECRET_KEY
+# Edit backend\.env -> set TOMTOM_API_KEY, DJANGO_SECRET_KEY, and DJANGO_DEBUG=True for local dev
 python manage.py migrate
 python manage.py runserver 8000
 ```
 
-#### Linux / macOS
+#### macOS / Linux
 ```bash
 cd backend
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit backend/.env and set TOMTOM_API_KEY (or HERE_API_KEY) and DJANGO_SECRET_KEY
+# Edit backend/.env -> set TOMTOM_API_KEY, DJANGO_SECRET_KEY, and DJANGO_DEBUG=True for local dev
 python manage.py migrate
 python manage.py runserver 8000
 ```
 
-### 3. Frontend Setup
+### 2. Frontend Setup
 
-#### Windows & Linux/macOS
 ```bash
 cd frontend
 npm install
-cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+cp .env.example .env   # Windows PowerShell: Copy-Item .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open [`http://localhost:5173`](http://localhost:5173).
 
 ---
 
@@ -142,51 +191,45 @@ Open `http://localhost:5173`.
 ### Backend (`backend/.env.example`)
 | Variable | Default | Description |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | dev fallback | Strong random key required in production |
-| `DJANGO_DEBUG` | `False` (`True` in `.env.example`) | Must be `False` in production |
+| `DJANGO_SECRET_KEY` | dev fallback | Strong random secret key (`>= 50` chars recommended in production) |
+| `DJANGO_DEBUG` | `False` (`True` in `.env.example`) | Set `True` locally; **must** be `False` in production |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hostnames |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,...` | Allowed frontend origins |
-| `ROUTING_PROVIDER` | `auto` | `auto`, `tomtom`, or `here` |
-| `TOMTOM_API_KEY` | *(recommended)* | Free-tier TomTom Search & Truck Routing API key |
-| `HERE_API_KEY` | *(optional)* | Optional HERE Geocoding & Routing v8 API key |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
+| `ROUTING_PROVIDER` | `auto` (`tomtom` default) | `auto`, `tomtom`, or `here` |
+| `TOMTOM_API_KEY` | *(required for TomTom)* | Free-tier TomTom Search & Truck Routing API key |
+| `HERE_API_KEY` | *(optional)* | Optional HERE Geocoding & Routing v8 key |
 | `WEATHER_API_BASE_URL` | `https://api.open-meteo.com` | Open-Meteo base URL |
-| `WEATHER_CACHE_TTL_SECONDS` | `900` | Weather forecast cache TTL |
-| `GEOCODING_CACHE_TTL_SECONDS` | `3600` | Geocoding suggestion cache TTL |
+| `WEATHER_CACHE_TTL_SECONDS` | `900` | Weather forecast cache TTL (seconds) |
+| `GEOCODING_CACHE_TTL_SECONDS` | `3600` | Geocoding autocomplete cache TTL (seconds) |
+| `ANALYSIS_CACHE_TTL_SECONDS` | `1800` | Analysis session cache TTL for corridor loading (seconds) |
 | `MAX_WEATHER_CONCURRENCY` | `5` | Max concurrent Open-Meteo batch requests |
-| `MAX_CORRIDOR_POINTS` | `150` | Maximum corridor heatmap sample points |
+| `MAX_CORRIDOR_POINTS` | `150` | Max corridor heatmap sample points |
 
 ### Frontend (`frontend/.env.example`)
 | Variable | Default | Description |
 |---|---|---|
-| `VITE_API_BASE_URL` | `http://localhost:8000/api/v1` | Backend API base URL |
-| `VITE_MAP_LIGHT_STYLE_URL` | `https://tiles.openfreemap.org/styles/positron` | MapLibre basemap style URL for Light mode |
-| `VITE_MAP_DARK_STYLE_URL` | `https://tiles.openfreemap.org/styles/dark` | MapLibre basemap style URL for Dark mode |
+| `VITE_API_BASE_URL` | `http://localhost:8000/api/v1` | Backend REST API v1 base URL |
+| `VITE_MAP_LIGHT_STYLE_URL` | `https://tiles.openfreemap.org/styles/positron` | MapLibre style URL for Light mode |
+| `VITE_MAP_DARK_STYLE_URL` | `https://tiles.openfreemap.org/styles/dark` | MapLibre style URL for Dark mode |
 
 ---
 
-## Methodology & Calculations
+## Weather Risk & Recommendation Methodology
 
-### Checkpoint Generation
-- Checkpoints are generated along the decoded route polyline using WGS84 Haversine distance (`EARTH_RADIUS_METERS = 6,371,008.8`) and spherical great-circle interpolation at **10, 25 (default), or 50-mile** intervals (`METERS_PER_MILE = 1609.344`).
-- Geometry length is reconciled proportionally to the routing provider's reported road distance so intermediate and final distances match exactly without duplicate destination checkpoints.
+### Checkpoint Generation & ETA Reconciliation
+- Checkpoints are sampled along each decoded route polyline using WGS84 Haversine distance (`EARTH_RADIUS_METERS = 6,371,008.8`) and spherical interpolation at `10`, `25`, or `50` mi intervals (`METERS_PER_MILE = 1609.344`), normalized proportionally to the routing engine's reported road distance.
+- **Primary (`segment_spans`):** Uses section/instruction spans from TomTom guidance or HERE spans to interpolate exact elapsed seconds along polyline edges (`checkpoint_eta = departure_utc + elapsed_seconds`).
+- **Fallback (`distance_proportional`):** Interpolates elapsed duration proportionally across section distance when granular spans are unavailable.
 
-### ETA Calculation
-- **Primary (`segment_spans`):** Uses HERE section `spans` (`duration`, `length`, `offset`) to compute cumulative travel duration along polyline edges and linearly interpolates elapsed seconds at each checkpoint.
-- **Fallback (`distance_proportional`):** When granular spans are absent, interpolates elapsed duration proportionally by section distance.
-- All internal ETAs are normalized to UTC (`checkpoint_eta = departure_utc + elapsed_seconds`), ensuring destination ETA matches total route duration.
+### Open-Meteo Matching & Unit Conversions
+- Queried in metric (`timezone=UTC`) and converted with exact constants (`KMH_TO_MPH = 0.621371`, `MM_PER_INCH = 25.4`, `CM_PER_INCH = 2.54`).
+- `wind_speed_10m` (instantaneous at timestamp `T`) matches to the **nearest hour**.
+- `rain` and `snowfall` (accumulation over `(T - 1h, T]`) match to the covering hour bucket (`T` at exact `:00`, otherwise `ceil(ETA)`).
+- Missing weather fields stay `None` (`Unknown`) and are **never** coerced to `0.0` or classified as Low risk.
 
-### Weather Temporal Matching & Unit Conversions
-- Open-Meteo is queried in metric with `timezone=UTC` and converted using exact constants:
-  - `KMH_TO_MPH = 0.621371`
-  - `MM_PER_INCH = 25.4`
-  - `CM_PER_INCH = 2.54`
-- `wind_speed_10m` is instantaneous at timestamp `T` → matched to the **nearest hour**.
-- `rain` and `snowfall` represent accumulation over `(T - 1h, T]` → matched to the covering hour bucket (`T` on exact `:00`, otherwise `ceil(ETA)`).
-- Missing values remain `None` (`Unknown`) and are **never** converted to `0.0` or classified as Low risk.
+### Risk Thresholds & Cargo Load Escalation
 
-### Risk Thresholds & Load Escalation
-
-| Tier | Score | Wind (mph) | Rain (in/hr) | Snow (in/hr) |
+| Tier | Score | Wind Speed (mph) | Rain Rate (in/hr) | Snow Rate (in/hr) |
 |---|---:|---|---|---|
 | **Low** | `0` | `< 25` | `< 0.10` | `< 0.5` |
 | **Moderate** | `1` | `25 to < 35` | `0.10 to < 0.25` | `0.5 to < 1.0` |
@@ -194,32 +237,26 @@ Open `http://localhost:5173`.
 | **Severe** | `3` | `45 to < 55` | `0.50 to 1.00` (inclusive) | `2.0 to 3.0` (inclusive) |
 | **No Travel** | `4` | `>= 55` | `> 1.00` | `> 3.0` |
 
-Shared rain/snow boundaries resolve conservatively to the higher tier while preserving strict `> 1.00` and `> 3.0` No Travel thresholds.
+**Cargo Weight Wind Escalation (strict greater-than):**
+- Wind `>= 55 mph`: **No Travel** for all loads.
+- Wind `45 to < 55 mph` **and** `load_weight_lb > 30,000`: escalated to **No Travel**.
+- Wind `35 to < 45 mph` **and** `load_weight_lb > 40,000`: escalated to **Severe**.
 
-**Cargo Load Escalation (strict greater-than):**
-- Wind `>= 55 mph`: **No Travel** for any load.
-- Wind `45 to < 55 mph` AND `load_weight_lb > 30,000`: **No Travel**.
-- Wind `35 to < 45 mph` AND `load_weight_lb > 40,000`: **Severe**.
-
-### Route Risk Aggregation & Recommendation
-- Each interval between adjacent checkpoints takes `max(start_risk, end_risk)` (or `Unknown` if either endpoint is unknown, unless the known endpoint already requires `No Travel`).
-- Distance-weighted `average_risk` is computed strictly over known-risk segments, with forecast coverage exposed separately.
-- **Recommendation Priority:**
-  1. Exclude routes with `No Travel` exposure or incomplete essential forecast coverage.
-  2. Rank remaining routes lexicographically by `(severe_miles, high_miles, average_risk, duration_seconds)`.
-
-### Corridor Heatmap (0–48h)
-- `POST /api/v1/weather/corridor/` samples a lateral + longitudinal grid (`±15 mi` default corridor half-width, adaptive longitudinal spacing, deduplicated and capped at `150` points) and scores all `49` hourly slots (`0–48h`) using the same backend risk engine and current cargo weight.
+### Segment Aggregation & Deterministic Recommendation
+- Interval risk takes `max(start_risk, end_risk)` (or `Unknown` if either endpoint is missing, unless a known endpoint is already **No Travel**).
+- Distance-weighted `average_risk` is computed strictly over known-risk miles while surfacing coverage percentages transparently.
+- Viable routes (no `No Travel` exposure and complete essential coverage) are ranked lexicographically by `(severe_miles, high_miles, average_risk, duration_seconds)`.
 
 ---
 
-## Testing & Quality Checks
+## Testing, Quality & Security Checks
 
 ### Backend
 ```bash
 cd backend
 ruff check .
 python manage.py check
+DJANGO_DEBUG=False DJANGO_SECRET_KEY="prod-check-key-placeholder-50-chars-minimum-length" python manage.py check --deploy
 pytest -v
 ```
 
@@ -231,36 +268,44 @@ npm run test
 npm run build
 ```
 
+See [`FUNCTIONAL_QA_REPORT.md`](FUNCTIONAL_QA_REPORT.md) for the complete 26-assertion live Chrome E2E verification, custom-trip corridor matrix, Playwright responsive measurements (`1440×900`, `1280×760`, `768×1024`, `390×844`), `pip-audit`, and `npm audit` findings.
+
 ---
 
-## Deployment (Render + Vercel)
+## Production Deployment (Render + Vercel)
 
 1. **Backend on Render:**
-   - Connect the repository using [`render.yaml`](render.yaml) (`rootDir: backend`).
-   - Set environment variables: `HERE_API_KEY`, `DJANGO_ALLOWED_HOSTS` (your Render domain), `CORS_ALLOWED_ORIGINS` (your Vercel URL), `DJANGO_DEBUG=False`.
-   - Health check path: `/api/v1/health/`.
+   - Deploy via [`render.yaml`](render.yaml) (`rootDir: backend`).
+   - Configure secrets/hosts: `TOMTOM_API_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `DJANGO_SECRET_KEY`, and `DJANGO_DEBUG=False`.
+   - With `DJANGO_DEBUG=False`, Django automatically enforces `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, HSTS (`31536000s`), `CSRF_COOKIE_SECURE`, `SESSION_COOKIE_SECURE`, `SECURE_CONTENT_TYPE_NOSNIFF`, and `X_FRAME_OPTIONS=DENY`.
+   - Health probe path: `/api/v1/health/`.
 2. **Frontend on Vercel:**
-   - Import the repository with **Root Directory** set to `frontend`.
-   - Set `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`, `VITE_MAP_LIGHT_STYLE_URL=https://tiles.openfreemap.org/styles/positron`, and `VITE_MAP_DARK_STYLE_URL=https://tiles.openfreemap.org/styles/dark`.
-   - [`frontend/vercel.json`](frontend/vercel.json) provides SPA routing rewrites.
-3. **Free-tier Considerations:** Render free web services experience cold starts (~30–50s after inactivity) and restart-scoped `LocMemCache`.
+   - Set **Root Directory** to `frontend`.
+   - Configure `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`, plus optional `VITE_MAP_LIGHT_STYLE_URL` and `VITE_MAP_DARK_STYLE_URL`.
+   - [`frontend/vercel.json`](frontend/vercel.json) provides SPA rewrites, strict security response headers, and a MapLibre/OpenFreeMap/Open-Meteo-compatible Content Security Policy.
 
 ---
 
-## Known Limitations & Design Assumptions
+## Author & Maintainer
 
-- **Alternative Routes:** Routing providers do not guarantee 3 distinct corridors for every origin/destination pair. HaulCast attempts `alternatives=2` plus one toll-avoidance fallback and transparently reports the exact number of unique routes returned.
-- **Cargo Weight vs. Gross Vehicle Weight:** The entered `load_weight_lb` represents cargo weight used for wind-load risk escalation; it does not represent gross vehicle weight (tractor + trailer + cargo) or certify legal bridge/permit compliance.
-- **Sampled Checkpoints & Conservative Intervals:** Weather risk is evaluated at sampled checkpoints (`10/25/50` mi) using hourly forecasts, and intervals inherit the higher endpoint risk; localized microclimate hazards between checkpoints or sub-hour squalls may not be captured.
-- **Corridor Heatmap Resolution:** Heatmap points represent a sampled grid bounded to 150 points for API quota safety, not a high-resolution NWP grid.
-- **Provider Availability:** Forecast coverage and API throughput depend on HERE Technologies and Open-Meteo availability.
+<table>
+  <tr>
+    <td>
+      <strong>Priyanshu Singh</strong><br />
+      Full Stack Developer — Spotter AI Assessment Submission<br /><br />
+      <a href="https://github.com/PriyanshuSingh10114"><img src="https://img.shields.io/badge/GitHub-@PriyanshuSingh10114-181717?style=flat&logo=github&logoColor=white" alt="GitHub" /></a>
+      <a href="mailto:priyanshusingh22340@gmail.com"><img src="https://img.shields.io/badge/Email-priyanshusingh22340%40gmail.com-EA4335?style=flat&logo=gmail&logoColor=white" alt="Email" /></a>
+      <a href="https://github.com/PriyanshuSingh10114/Weather-Aware-Truck-Routing"><img src="https://img.shields.io/badge/Repository-Weather--Aware--Truck--Routing-0F766E?style=flat" alt="Repository" /></a>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## Provider Attribution & Safety Disclaimer
 
-- Commercial truck routing and geocoding powered by **TomTom** (`https://www.tomtom.com/`), with optional **HERE Technologies** adapter support.
+- Commercial truck routing and geocoding powered by **TomTom** (`https://www.tomtom.com/`), with optional **HERE Technologies** adapter support (`https://developer.here.com/`).
 - Hourly weather forecasts provided by **Open-Meteo** (`https://open-meteo.com/`).
 - Vector map tiles provided by **OpenFreeMap** & **OpenMapTiles** (`https://openfreemap.org/`), data from **OpenStreetMap** contributors.
 
-> **Disclaimer:** HaulCast recommendations are advisory planning aids based on hourly weather forecasts. Drivers and dispatchers remain responsible for verifying official DOT road closures, active National Weather Service warnings, vehicle weight/height restrictions, and real-time road conditions.
+> **Disclaimer:** HaulCast recommendations are pre-trip planning aids derived from hourly numerical weather forecasts. Drivers and dispatchers remain responsible for verifying official DOT road closures, active National Weather Service alerts, bridge/weight permits, and live road conditions.
