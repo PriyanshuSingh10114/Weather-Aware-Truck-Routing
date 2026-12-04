@@ -34,9 +34,11 @@ Built for the Spotter AI Full Stack Developer coding assessment.
 - **pytest + pytest-django + Ruff**
 
 ### External Providers
-- **Routing:** HERE Routing API v8 (`transportMode=truck`, `alternatives=2`, `spans=duration,length,truckAttributes`)
-- **Geocoding:** HERE Geocoding & Search API v1 (`autosuggest` / `geocode` with `show=tz`)
-- **Weather:** Open-Meteo Forecast API (`/v1/forecast`)
+- **Routing (Dual-Provider Abstraction):**
+  - **TomTom Truck Routing v1** (`travelMode=truck`, `maxAlternatives=2`, `instructionsType=coded`, `avoid=tollRoads` fallback) — **free-tier friendly default**
+  - **HERE Routing API v8** (`transportMode=truck`, `alternatives=2`, `spans=duration,length,truckAttributes`) — optional alternative via `ROUTING_PROVIDER=here`
+- **Geocoding:** **TomTom Search API v2** (`timeZone=iana` + cached Open-Meteo `timezone=auto` fallback) or **HERE Geocoding & Search API v1**
+- **Weather:** **Open-Meteo Forecast API** (`/v1/forecast`)
 
 ---
 
@@ -85,7 +87,7 @@ routeshield/
 ## Local Setup
 
 ### 1. Obtain External API Credentials
-1. Create a developer account at [HERE Platform](https://platform.here.com/) and generate a REST **API Key** with **HERE Routing API v8** and **HERE Geocoding & Search API** enabled.
+1. Create a free developer account at [developer.tomtom.com](https://developer.tomtom.com/) and copy your API Key with **Search API** and **Routing API** enabled (or optionally use a HERE Platform API key with `ROUTING_PROVIDER=here`).
 2. Open-Meteo (`/v1/forecast`) and OpenFreeMap Positron (`https://tiles.openfreemap.org/styles/positron`) require no API keys for evaluation.
 
 ### 2. Backend Setup
@@ -97,7 +99,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Edit backend\.env and set HERE_API_KEY and DJANGO_SECRET_KEY
+# Edit backend\.env and set TOMTOM_API_KEY (or HERE_API_KEY) and DJANGO_SECRET_KEY
 python manage.py migrate
 python manage.py runserver 8000
 ```
@@ -109,7 +111,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit backend/.env and set HERE_API_KEY and DJANGO_SECRET_KEY
+# Edit backend/.env and set TOMTOM_API_KEY (or HERE_API_KEY) and DJANGO_SECRET_KEY
 python manage.py migrate
 python manage.py runserver 8000
 ```
@@ -137,7 +139,9 @@ Open `http://localhost:5173`.
 | `DJANGO_DEBUG` | `False` (`True` in `.env.example`) | Must be `False` in production |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hostnames |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,...` | Allowed frontend origins |
-| `HERE_API_KEY` | *(required)* | Private backend key for HERE Geocoding & Routing |
+| `ROUTING_PROVIDER` | `auto` | `auto`, `tomtom`, or `here` |
+| `TOMTOM_API_KEY` | *(recommended)* | Free-tier TomTom Search & Truck Routing API key |
+| `HERE_API_KEY` | *(optional)* | Optional HERE Geocoding & Routing v8 API key |
 | `WEATHER_API_BASE_URL` | `https://api.open-meteo.com` | Open-Meteo base URL |
 | `WEATHER_CACHE_TTL_SECONDS` | `900` | Weather forecast cache TTL |
 | `GEOCODING_CACHE_TTL_SECONDS` | `3600` | Geocoding suggestion cache TTL |

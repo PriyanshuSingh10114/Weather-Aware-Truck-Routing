@@ -32,7 +32,9 @@ flowchart LR
 
 1. **Providers (`providers/`)**:
    - `base.py`: Abstract `GeocodingProvider`, `RoutingProvider`, `WeatherProvider` interfaces plus immutable normalized dataclasses (`NormalizedRoute`, `RouteSection`, `RouteSpan`, `CoordinateForecast`, `HourlyWeatherPoint`).
-   - `here.py`: `HereGeocodingProvider` (`autosuggest` with `show=tz` + `geocode` fallback) and `HereRoutingProvider` (`transportMode=truck`, `alternatives=2`, `flexpolyline` decoding, span extraction, and one bounded toll-avoidance fallback if fewer than 3 unique routes are returned).
+   - `tomtom.py`: `TomTomGeocodingProvider` (Search API v2 with `timeZone=iana` and cached Open-Meteo `timezone=auto` enrichment) and `TomTomRoutingProvider` (`travelMode=truck`, `maxAlternatives=2`, `instructionsType=coded` mapped to `RouteSpan`s, and bounded `avoid=tollRoads` fallback).
+   - `here.py`: `HereGeocodingProvider` (`autosuggest` with `show=tz` + `geocode` fallback) and `HereRoutingProvider` (`transportMode=truck`, `alternatives=2`, `flexpolyline` decoding, span extraction, and one bounded toll-avoidance fallback).
+   - `factory.py`: Selects TomTom or HERE dynamically based on `ROUTING_PROVIDER` (`auto` prefers `TOMTOM_API_KEY`, falling back to `HERE_API_KEY`).
    - `open_meteo.py`: `OpenMeteoWeatherProvider` with coordinate deduplication (`0.001°` grid), batch requests of up to 50 coordinates, bounded `ThreadPoolExecutor` concurrency (`MAX_WEATHER_CONCURRENCY`), retry/backoff on transient `429`/`5xx`/timeouts, dynamic unit verification, and TTL caching.
 
 2. **Services (`services/`)**:
