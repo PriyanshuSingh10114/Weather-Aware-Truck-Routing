@@ -4,6 +4,11 @@
   "failedRequests": [],
   "checks": [
     {
+      "name": "Analyze routes disabled until valid inputs",
+      "passed": true,
+      "details": ""
+    },
+    {
       "name": "No auto-analyze on initial load",
       "passed": true,
       "details": "analyzeCallsOnLoad=0"

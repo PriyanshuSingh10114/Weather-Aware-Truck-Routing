@@ -260,6 +260,6 @@ npm run build
 
 - Commercial truck routing and geocoding powered by **TomTom** (`https://www.tomtom.com/`), with optional **HERE Technologies** adapter support.
 - Hourly weather forecasts provided by **Open-Meteo** (`https://open-meteo.com/`).
-- Vector map tiles provided by **OpenFreeMap** & **OpenStreetMap** contributors.
+- Vector map tiles provided by **CARTO Voyager** & **OpenStreetMap** contributors.
 
 > **Disclaimer:** HaulCast recommendations are advisory planning aids based on hourly weather forecasts. Drivers and dispatchers remain responsible for verifying official DOT road closures, active National Weather Service warnings, vehicle weight/height restrictions, and real-time road conditions.

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TopNav } from '../components/layout/TopNav';
@@ -168,45 +168,55 @@ function makeMockAnalysis(overrides?: Partial<RouteAnalysisResponse>): RouteAnal
 }
 
 describe('TripPlanningForm', () => {
-  it('validates missing origin/destination and invalid load weight', async () => {
+  it('disables Analyze routes until required inputs are valid and validates weight inline', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     renderWithQuery(<TripPlanningForm onSubmitTrip={onSubmit} isSubmitting={false} />);
 
-    const weightInput = screen.getByLabelText(/Cargo Weight/i);
+    const analyzeBtn = screen.getByRole('button', { name: /Analyze routes/i });
+    expect(analyzeBtn).toBeDisabled();
+    expect(screen.queryByText(/Origin timezone/i)).not.toBeInTheDocument();
+
+    const weightInput = screen.getByLabelText(/Cargo weight/i);
     await user.clear(weightInput);
     await user.type(weightInput, '-100');
 
-    await user.click(screen.getByRole('button', { name: /Analyze Routes/i }));
-
     expect(
-      await screen.findByText(/Select a verified origin location from suggestions/i)
+      await screen.findByText(/Load weight must be greater than 0 lb/i)
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Select a verified destination location from suggestions/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Load weight must be greater than 0 lb/i)).toBeInTheDocument();
+    expect(analyzeBtn).toBeDisabled();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('populates example trip without fabricating results and submits valid payload', async () => {
+  it('populates example trip, reveals origin timezone, supports swapping, and submits valid payload', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     renderWithQuery(<TripPlanningForm onSubmitTrip={onSubmit} isSubmitting={false} />);
 
-    await user.click(screen.getByRole('button', { name: /Load Example Trip/i }));
+    await user.click(screen.getByRole('button', { name: /Load example trip/i }));
 
     expect(screen.getByDisplayValue('Chicago, IL, USA')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Detroit, MI, USA')).toBeInTheDocument();
+    expect(screen.getByText(/Origin timezone/i)).toBeInTheDocument();
     expect(screen.getByText(/America\/Chicago/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Analyze Routes/i }));
+    await user.click(screen.getByRole('button', { name: /Swap origin and destination/i }));
+    expect(screen.getByLabelText('Origin')).toHaveValue('Detroit, MI, USA');
+    expect(screen.getByLabelText('Destination')).toHaveValue('Chicago, IL, USA');
+    expect(screen.getByText(/America\/Detroit/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Swap origin and destination/i }));
+
+    const analyzeBtn = screen.getByRole('button', { name: /Analyze routes/i });
+    await waitFor(() => expect(analyzeBtn).toBeEnabled());
+    await user.click(analyzeBtn);
+
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0].load_weight_lb).toBe(42000);
     expect(onSubmit.mock.calls[0][0].checkpoint_interval_miles).toBe(25);
   });
 
-  it('renders compact collapsed summary bar and triggers onExpand when Edit Trip is clicked', async () => {
+  it('renders compact collapsed summary bar and triggers onExpand when Edit trip is clicked', async () => {
     const user = userEvent.setup();
     const onExpand = vi.fn();
     const onSubmit = vi.fn();
@@ -219,7 +229,7 @@ describe('TripPlanningForm', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: /Load Example Trip/i }));
+    await user.click(screen.getByRole('button', { name: /Load example trip/i }));
     rerender(
       <TripPlanningForm
         onSubmitTrip={onSubmit}
@@ -231,7 +241,7 @@ describe('TripPlanningForm', () => {
 
     expect(screen.getByText('Chicago')).toBeInTheDocument();
     expect(screen.getByText('Detroit')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Edit Trip/i }));
+    await user.click(screen.getByRole('button', { name: /Edit trip/i }));
     expect(onExpand).toHaveBeenCalledTimes(1);
   });
 });
@@ -387,11 +397,11 @@ describe('TopNav & ErrorBoundary & CheckpointDetails', () => {
     };
 
     const { rerender } = render(<TopNav healthLoading={true} />);
-    expect(screen.getByText('HaulCast')).toBeInTheDocument();
-    expect(screen.getByText('Checking live feeds')).toBeInTheDocument();
+    expect(screen.getByText('haulcast')).toBeInTheDocument();
+    expect(screen.getByText('Checking feeds')).toBeInTheDocument();
 
     rerender(<TopNav health={readyHealth} healthLoading={false} healthError={false} />);
-    expect(screen.getByText('Live feeds active')).toBeInTheDocument();
+    expect(screen.getByText('Live feeds')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Operational advisory and data sources/i }));
     expect(screen.getByRole('dialog')).toHaveTextContent(/TomTom Truck Routing v1/i);
@@ -424,7 +434,7 @@ describe('TopNav & ErrorBoundary & CheckpointDetails', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: /Checkpoint Weather Breakdown/i }));
+    await user.click(screen.getByRole('button', { name: /Checkpoint breakdown/i }));
     expect(screen.getByRole('button', { name: 'Load+' })).toBeInTheDocument();
   });
 });
