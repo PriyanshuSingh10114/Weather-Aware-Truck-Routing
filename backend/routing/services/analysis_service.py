@@ -495,9 +495,9 @@ class RouteAnalysisService:
                 "routing": self._route_service.provider_name,
                 "weather": self._weather_service.provider_name,
                 "truck_configuration_note": (
-                    "HERE commercial truck routing applied. Entered load weight represents "
-                    "cargo weight for weather wind-load risk escalation and does not certify "
-                    "legal gross vehicle weight or bridge permit compliance."
+                    f"{self._route_service.provider_name} commercial truck routing applied. "
+                    "Entered load weight represents cargo weight for weather wind-load risk "
+                    "escalation and does not certify legal gross vehicle weight or bridge permit compliance."
                 ),
             },
             "disclaimer": SAFETY_DISCLAIMER,

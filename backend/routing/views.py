@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from routing.constants import FORECAST_HORIZON_HOURS, SAFETY_DISCLAIMER
 from routing.exceptions import AnalysisNotFoundError, InvalidRequestError
+from routing.providers.factory import get_routing_provider_status
 from routing.services.analysis_service import (
     CachedAnalysisContext,
     RouteAnalysisService,
@@ -30,16 +31,17 @@ class HealthCheckView(APIView):
     throttle_classes = []
 
     def get(self, request: Request) -> Response:
-        here_configured = bool(getattr(settings, "HERE_API_KEY", "").strip())
+        provider_status = get_routing_provider_status()
         return Response(
             {
                 "status": "ok",
                 "service": "routeshield-backend",
                 "version": "1.0.0",
                 "providers": {
-                    "routing_provider": "HERE Routing v8",
-                    "geocoding_provider": "HERE Geocoding & Search",
-                    "routing_configured": here_configured,
+                    "active_provider": provider_status["active_provider"],
+                    "routing_provider": provider_status["routing_provider"],
+                    "geocoding_provider": provider_status["geocoding_provider"],
+                    "routing_configured": provider_status["routing_configured"],
                     "weather_provider": "Open-Meteo Forecast API",
                     "weather_base_url": settings.WEATHER_API_BASE_URL,
                 },

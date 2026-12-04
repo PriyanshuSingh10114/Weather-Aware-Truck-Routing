@@ -9,14 +9,14 @@ from django.core.cache import cache
 
 from routing.exceptions import GeocodingNoResultsError
 from routing.providers.base import GeocodingCandidate, GeocodingProvider
-from routing.providers.here import HereGeocodingProvider
+from routing.providers.factory import get_geocoding_provider
 
 
 class GeocodingService:
     """Normalizes and caches geocoding autocomplete lookups."""
 
     def __init__(self, provider: GeocodingProvider | None = None) -> None:
-        self._provider = provider or HereGeocodingProvider()
+        self._provider = provider or get_geocoding_provider()
         self._cache_ttl = int(getattr(settings, "GEOCODING_CACHE_TTL_SECONDS", 3600))
 
     @property
@@ -28,7 +28,9 @@ class GeocodingService:
         if len(normalized_q) < 2:
             return []
 
-        digest = hashlib.sha256(f"{normalized_q.lower()}:{limit}".encode()).hexdigest()[:24]
+        digest = hashlib.sha256(
+            f"{self._provider.provider_name}:{normalized_q.lower()}:{limit}".encode()
+        ).hexdigest()[:24]
         cache_key = f"geocode:v1:{digest}"
         cached = cache.get(cache_key)
         if isinstance(cached, list):

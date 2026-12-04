@@ -15,7 +15,7 @@ from routing.constants import (
 )
 from routing.exceptions import RouteDistanceExceededError
 from routing.providers.base import NormalizedRoute, RoutingProvider
-from routing.providers.here import HereRoutingProvider
+from routing.providers.factory import get_routing_provider
 from routing.services.geo_utils import (
     deduplicate_consecutive_coords,
     haversine_meters,
@@ -73,7 +73,7 @@ class RouteService:
     """Orchestrates truck route discovery, deduplication, and distance guardrails."""
 
     def __init__(self, provider: RoutingProvider | None = None) -> None:
-        self._provider = provider or HereRoutingProvider()
+        self._provider = provider or get_routing_provider()
         self._max_distance_miles = float(getattr(settings, "MAX_ROUTE_DISTANCE_MILES", 3500.0))
 
     @property

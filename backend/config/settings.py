@@ -123,6 +123,8 @@ REST_FRAMEWORK = {
 }
 
 # RouteShield domain & provider configuration
+ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "auto").strip().lower()
+TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "").strip()
 HERE_API_KEY = os.getenv("HERE_API_KEY", "").strip()
 WEATHER_API_BASE_URL = os.getenv(
     "WEATHER_API_BASE_URL",
