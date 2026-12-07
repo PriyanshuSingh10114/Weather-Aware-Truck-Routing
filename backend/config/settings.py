@@ -30,16 +30,6 @@ SECRET_KEY = os.getenv(
 )
 DEBUG = _env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
-if os.getenv("VERCEL"):
-    for _vercel_host in (
-        ".vercel.app",
-        os.getenv("VERCEL_URL", ""),
-        os.getenv("VERCEL_BRANCH_URL", ""),
-        os.getenv("VERCEL_PROJECT_PRODUCTION_URL", ""),
-    ):
-        _vercel_host = _vercel_host.strip()
-        if _vercel_host and _vercel_host not in ALLOWED_HOSTS:
-            ALLOWED_HOSTS.append(_vercel_host)
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -115,10 +105,7 @@ _IS_TEST_ENV = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = _env_bool(
-        "DJANGO_SECURE_SSL_REDIRECT",
-        not _IS_TEST_ENV and not bool(os.getenv("VERCEL")),
-    )
+    SECURE_SSL_REDIRECT = _env_bool("DJANGO_SECURE_SSL_REDIRECT", not _IS_TEST_ENV)
     SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
