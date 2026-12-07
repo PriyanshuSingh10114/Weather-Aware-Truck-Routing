@@ -14,9 +14,13 @@ services:
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
-        sync: false
+        value: ".onrender.com,localhost,127.0.0.1"
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
+        value: "https://weather-aware-truck-routing-fronten-amber.vercel.app"
+      - key: CORS_ALLOWED_ORIGIN_REGEXES
+        value: "^https://weather-aware-truck-routing-.*\\.vercel\\.app$"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://weather-aware-truck-routing-fronten-amber.vercel.app"
       - key: ROUTING_PROVIDER
         value: "tomtom"
       - key: TOMTOM_API_KEY
