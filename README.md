@@ -133,6 +133,9 @@ Weather-Aware-Truck-Routing/
 │   ├── loom-script.md
 │   └── screenshots/redesign/  # Verified Light & Dark multi-viewport captures
 ├── .github/workflows/ci.yml   # GitHub Actions CI (Backend Ruff/Django/pytest + Frontend ESLint/Vitest/tsc/build)
+├── run.py                     # Unified one-command launcher (Django API + Vite React app)
+├── start.ps1                  # Windows PowerShell single-command wrapper
+├── start.sh                   # macOS / Linux single-command wrapper
 ├── FUNCTIONAL_QA_REPORT.md    # Comprehensive functional, E2E, security & performance audit report
 ├── QA_REPORT.md               # Live API & geospatial math audit report
 └── render.yaml                # Render Blueprint deployment spec
@@ -147,7 +150,35 @@ Weather-Aware-Truck-Routing/
 - **Node.js 22+** and **npm**
 - A free developer API key from [developer.tomtom.com](https://developer.tomtom.com/) with **Search API** and **Routing API** enabled *(or optionally a HERE Platform key with `ROUTING_PROVIDER=here`)*. Open-Meteo (`/v1/forecast`) and OpenFreeMap (`tiles.openfreemap.org`) require no API key.
 
-### 1. Backend Setup
+### Option A — Single-Command Startup (Recommended)
+
+Run the entire backend + frontend stack in one command from the repository root:
+
+```powershell
+# Windows / macOS / Linux (universal)
+python run.py
+
+# Windows PowerShell shortcut
+.\start.ps1
+
+# macOS / Linux shortcut
+./start.sh
+```
+
+`run.py` automatically creates missing `.env` files from `.env.example`, bootstraps `backend/.venv` and `frontend/node_modules` if absent, runs Django migrations, launches Django (`http://127.0.0.1:8000`) and Vite (`http://localhost:5173`) together, and shuts down both cleanly on `Ctrl+C`.
+
+| Flag | Description |
+|---|---|
+| `--open` | Automatically open `http://localhost:5173` once both services pass health checks |
+| `--prod` | Build optimized Vite bundle (`npm run build`) and launch Vite preview + Django |
+| `--backend-port <port>` | Override Django port (default `8000`) |
+| `--frontend-port <port>` | Override Vite port (default `5173`) |
+
+> Before running live route queries, set `TOMTOM_API_KEY=<your-key>` inside `backend/.env`.
+
+### Option B — Manual Two-Terminal Setup
+
+#### 1. Backend Setup
 
 #### Windows (PowerShell)
 ```powershell
@@ -195,6 +226,8 @@ Open [`http://localhost:5173`](http://localhost:5173).
 | `DJANGO_DEBUG` | `False` (`True` in `.env.example`) | Set `True` locally; **must** be `False` in production |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hostnames |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
+| `CORS_ALLOWED_ORIGIN_REGEXES` | *(empty)* | Optional regex allowlist (e.g. `https://.*\.vercel\.app`) |
+| `CSRF_TRUSTED_ORIGINS` | Derived from `CORS_ALLOWED_ORIGINS` | Trusted HTTPS origins for Django CSRF middleware |
 | `ROUTING_PROVIDER` | `auto` (`tomtom` default) | `auto`, `tomtom`, or `here` |
 | `TOMTOM_API_KEY` | *(required for TomTom)* | Free-tier TomTom Search & Truck Routing API key |
 | `HERE_API_KEY` | *(optional)* | Optional HERE Geocoding & Routing v8 key |
@@ -274,15 +307,26 @@ See [`FUNCTIONAL_QA_REPORT.md`](FUNCTIONAL_QA_REPORT.md) for the complete 26-ass
 
 ## Production Deployment (Render + Vercel)
 
-1. **Backend on Render:**
-   - Deploy via [`render.yaml`](render.yaml) (`rootDir: backend`).
-   - Configure secrets/hosts: `TOMTOM_API_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `DJANGO_SECRET_KEY`, and `DJANGO_DEBUG=False`.
+HaulCast ships with production-ready IaC and security configurations for split hosting on **Render** (Django API) and **Vercel** (React/Vite SPA):
+
+1. **Deploy Backend on Render (`render.yaml`):**
+   - Create a Blueprint or Web Service from your GitHub repo (`https://dashboard.render.com/blueprint` -> connect `PriyanshuSingh10114/Weather-Aware-Truck-Routing`).
+   - Render auto-reads [`render.yaml`](render.yaml) (`rootDir: backend`, `buildCommand`, `startCommand` with Gunicorn/WhiteNoise, `healthCheckPath: /api/v1/health/`).
+   - Set environment variables in Render:
+     - `TOMTOM_API_KEY`: Your TomTom Search + Routing API key
+     - `DJANGO_SECRET_KEY`: Random 50+ char secret (`python -c "import secrets; print(secrets.token_urlsafe(50))"`)
+     - `DJANGO_ALLOWED_HOSTS`: `<your-render-service>.onrender.com`
+     - `CORS_ALLOWED_ORIGINS`: `https://<your-vercel-project>.vercel.app` *(optional preview regex via `CORS_ALLOWED_ORIGIN_REGEXES`)*
+     - `DJANGO_DEBUG`: `False`
    - With `DJANGO_DEBUG=False`, Django automatically enforces `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, HSTS (`31536000s`), `CSRF_COOKIE_SECURE`, `SESSION_COOKIE_SECURE`, `SECURE_CONTENT_TYPE_NOSNIFF`, and `X_FRAME_OPTIONS=DENY`.
-   - Health probe path: `/api/v1/health/`.
-2. **Frontend on Vercel:**
-   - Set **Root Directory** to `frontend`.
-   - Configure `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`, plus optional `VITE_MAP_LIGHT_STYLE_URL` and `VITE_MAP_DARK_STYLE_URL`.
-   - [`frontend/vercel.json`](frontend/vercel.json) provides SPA rewrites, strict security response headers, and a MapLibre/OpenFreeMap/Open-Meteo-compatible Content Security Policy.
+
+2. **Deploy Frontend on Vercel (`frontend/vercel.json`):**
+   - Import the repo at `https://vercel.com/new` with **Root Directory** set to `frontend`.
+   - Set Environment Variables:
+     - `VITE_API_BASE_URL`: `https://<your-render-service>.onrender.com/api/v1`
+     - *(Optional)* `VITE_MAP_LIGHT_STYLE_URL` & `VITE_MAP_DARK_STYLE_URL`
+   - [`frontend/vercel.json`](frontend/vercel.json) configures SPA rewrites, security headers, and a MapLibre/OpenFreeMap/Open-Meteo-compatible Content Security Policy.
+   - After Vercel deploys, confirm `CORS_ALLOWED_ORIGINS` on Render matches your exact Vercel URL and test `GET https://<your-render-service>.onrender.com/api/v1/health/`.
 
 ---
 
