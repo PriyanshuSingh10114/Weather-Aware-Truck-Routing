@@ -305,9 +305,24 @@ See [`FUNCTIONAL_QA_REPORT.md`](FUNCTIONAL_QA_REPORT.md) for the complete 26-ass
 
 ---
 
-## Production Deployment (Render + Vercel)
+## Production Deployment (Vercel Services / Render + Vercel)
 
-HaulCast ships with production-ready IaC and security configurations for split hosting on **Render** (Django API) and **Vercel** (React/Vite SPA):
+HaulCast supports both **single-project full-stack deployment on Vercel** and **split hosting on Render + Vercel**:
+
+### Option A: Single-Project Full-Stack on Vercel (`vercel.json` — Vercel Services, Beta)
+Root [`vercel.json`](vercel.json) configures **Vercel Services** (in Beta on all plans) to deploy both the React/Vite frontend (`/`) and the Django 5.2 API (`/api/v1/*`) together under one domain with zero CORS overhead:
+
+- **Backend Service (`backend`):** Python / Django WSGI entrypoint (`config.wsgi:application` in [`backend/pyproject.toml`](backend/pyproject.toml)), serving `/api/(.*)`.
+- **Frontend Service (`frontend`):** React 18 / TypeScript / Vite SPA with security headers, MapLibre CSP, and SPA catch-all routing.
+- **Required Vercel Environment Variables:**
+  - `TOMTOM_API_KEY` — Your TomTom Search + Routing API key *(sensitive)*
+  - `DJANGO_SECRET_KEY` — Random 50+ character Django secret *(sensitive)*
+  - `DJANGO_DEBUG` — `False`
+  - `DJANGO_ALLOWED_HOSTS` — `.vercel.app`
+  - `ROUTING_PROVIDER` — `tomtom`
+  - `VITE_API_BASE_URL` — `/api/v1`
+
+### Option B: Split Hosting (Render Backend + Vercel Frontend)
 
 1. **Deploy Backend on Render (`render.yaml`):**
    - Create a Blueprint or Web Service from your GitHub repo (`https://dashboard.render.com/blueprint` -> connect `PriyanshuSingh10114/Weather-Aware-Truck-Routing`).
