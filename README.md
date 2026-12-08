@@ -4,7 +4,8 @@
 
 **Weather intelligence for every mile across commercial freight corridors.**
 
-[![Live Frontend](https://img.shields.io/badge/Live_Frontend-Vercel-000000?style=flat&logo=vercel&logoColor=white)](https://weather-aware-truck-routing-fronten-amber.vercel.app/)
+[![Live Frontend](https://img.shields.io/badge/Live_Frontend-Vercel-000000?style=flat&logo=vercel&logoColor=white)](https://weather-aware-truck-routing-fronten-beta.vercel.app/)
+[![Live Backend](https://img.shields.io/badge/Live_Backend-Vercel_API-000000?style=flat&logo=vercel&logoColor=white)](https://weather-aware-truck-routing-chi-orcin.vercel.app/api/v1/health/)
 [![CI Pipeline](https://github.com/PriyanshuSingh10114/Weather-Aware-Truck-Routing/actions/workflows/ci.yml/badge.svg)](https://github.com/PriyanshuSingh10114/Weather-Aware-Truck-Routing/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-5.2_LTS-092E20?style=flat&logo=django&logoColor=white)
@@ -22,7 +23,9 @@
 ![Frontend Tests](https://img.shields.io/badge/Vitest-15_passed-16A34A?style=flat&logo=vitest&logoColor=white)
 ![Ruff](https://img.shields.io/badge/Lint-Ruff_%26_ESLint-4B32C3?style=flat)
 
-[User Guide](#user--dispatch-operations-guide) • [Architecture](#architecture--project-structure) • [Local Setup](#local-development-setup) • [Risk Methodology](#weather-risk--recommendation-methodology) • [Deployment](#production-deployment-render--vercel) • [Author](#author--maintainer)
+**Live App:** [weather-aware-truck-routing-fronten-beta.vercel.app](https://weather-aware-truck-routing-fronten-beta.vercel.app/) • **API Health:** [weather-aware-truck-routing-chi-orcin.vercel.app/api/v1/health/](https://weather-aware-truck-routing-chi-orcin.vercel.app/api/v1/health/)
+
+[User Guide](#user--dispatch-operations-guide) • [Architecture](#architecture--project-structure) • [Local Setup](#local-development-setup) • [Risk Methodology](#weather-risk--recommendation-methodology) • [Deployment](#production-deployment-vercel--render) • [Author](#author--maintainer)
 
 </div>
 
@@ -306,29 +309,46 @@ See [`FUNCTIONAL_QA_REPORT.md`](FUNCTIONAL_QA_REPORT.md) for the complete 26-ass
 
 ---
 
-## Production Deployment (Render + Vercel)
+## Production Deployment (Vercel & Render)
 
-HaulCast ships with production-ready IaC and security configurations for split hosting on **Render** (Django API) and **Vercel** (React/Vite SPA):
+HaulCast is deployed live on **Vercel** using two decoupled Vercel projects from this monorepo (and also ships with [`render.yaml`](render.yaml) for optional Render backend hosting):
+
+- **Live Production Frontend:** [`https://weather-aware-truck-routing-fronten-beta.vercel.app/`](https://weather-aware-truck-routing-fronten-beta.vercel.app/) *(Vercel project `weather-aware-truck-routing-frontend-jsgc`, Root Directory: `frontend`)*
+- **Live Production Backend:** [`https://weather-aware-truck-routing-chi-orcin.vercel.app`](https://weather-aware-truck-routing-chi-orcin.vercel.app) *(Vercel project `weather-aware-truck-routing`, Root Directory: `backend`, Django WSGI serverless)*
+- **Live Health Check:** [`https://weather-aware-truck-routing-chi-orcin.vercel.app/api/v1/health/`](https://weather-aware-truck-routing-chi-orcin.vercel.app/api/v1/health/)
+
+### Option A: Dual-Project Deployment on Vercel (Active Production)
+
+1. **Backend (`weather-aware-truck-routing`, Root Directory `backend`):**
+   - Uses [`backend/pyproject.toml`](backend/pyproject.toml) (`[project]` dependencies + `[tool.vercel]` WSGI entrypoint `config.wsgi:application`) and [`backend/config/settings.py`](backend/config/settings.py).
+   - Required Vercel environment variables *(configure in Vercel Project Settings — never commit secrets)*:
+     - `TOMTOM_API_KEY` *(sensitive)*
+     - `DJANGO_SECRET_KEY` *(sensitive, 50+ random characters)*
+     - `DJANGO_DEBUG`: `False`
+     - `DJANGO_ALLOWED_HOSTS`: `.vercel.app`
+     - `CORS_ALLOWED_ORIGINS`: `https://weather-aware-truck-routing-fronten-beta.vercel.app`
+     - `CORS_ALLOWED_ORIGIN_REGEXES`: `^https://weather-aware-truck-routing-.*\.vercel\.app$`
+     - `CSRF_TRUSTED_ORIGINS`: `https://weather-aware-truck-routing-fronten-beta.vercel.app`
+     - `ROUTING_PROVIDER`: `tomtom`
+   - Deploy from the repository root via `vercel deploy --prod -p weather-aware-truck-routing` (with [`.vercelignore`](.vercelignore) excluding `.venv`, `node_modules`, and `.env` files).
+
+2. **Frontend (`weather-aware-truck-routing-frontend-jsgc`, Root Directory `frontend`):**
+   - Configured via [`frontend/vercel.json`](frontend/vercel.json) with SPA rewrites, security headers, and a Content Security Policy allowing MapLibre (`tiles.openfreemap.org`), Open-Meteo, and the Vercel/Render backend APIs.
+   - Required Vercel environment variables (set for both **Production** and **Preview**):
+     - `VITE_API_BASE_URL`: `https://weather-aware-truck-routing-chi-orcin.vercel.app/api/v1`
+     - *(Optional)* `VITE_MAP_LIGHT_STYLE_URL` & `VITE_MAP_DARK_STYLE_URL`
+   - Deploy from the repository root via `vercel deploy --prod -p weather-aware-truck-routing-frontend-jsgc`.
+
+### Option B: Split Hosting on Render + Vercel (`render.yaml`)
 
 1. **Deploy Backend on Render (`render.yaml`):**
    - Create a Blueprint or Web Service from your GitHub repo (`https://dashboard.render.com/blueprint` -> connect `PriyanshuSingh10114/Weather-Aware-Truck-Routing`).
    - Render auto-reads [`render.yaml`](render.yaml) (`rootDir: backend`, `buildCommand`, `startCommand` with Gunicorn/WhiteNoise, `healthCheckPath: /api/v1/health/`).
-   - Set environment variables in Render:
-     - `TOMTOM_API_KEY`: Your TomTom Search + Routing API key
-     - `DJANGO_SECRET_KEY`: Random 50+ char secret (`python -c "import secrets; print(secrets.token_urlsafe(50))"`)
-     - `DJANGO_ALLOWED_HOSTS`: `<your-render-service>.onrender.com` *(preconfigured in `render.yaml` for `.onrender.com`)*
-     - `CORS_ALLOWED_ORIGINS`: `https://weather-aware-truck-routing-fronten-amber.vercel.app` *(preconfigured in `render.yaml`, with `CORS_ALLOWED_ORIGIN_REGEXES` for Vercel preview deployments)*
-     - `CSRF_TRUSTED_ORIGINS`: `https://weather-aware-truck-routing-fronten-amber.vercel.app`
-     - `DJANGO_DEBUG`: `False`
+   - Set `TOMTOM_API_KEY`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, and `DJANGO_DEBUG=False`.
    - With `DJANGO_DEBUG=False`, Django automatically enforces `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, HSTS (`31536000s`), `CSRF_COOKIE_SECURE`, `SESSION_COOKIE_SECURE`, `SECURE_CONTENT_TYPE_NOSNIFF`, and `X_FRAME_OPTIONS=DENY`.
 
-2. **Deploy Frontend on Vercel (`frontend/vercel.json`) — Live at [`weather-aware-truck-routing-fronten-amber.vercel.app`](https://weather-aware-truck-routing-fronten-amber.vercel.app/):**
-   - Import the repo at `https://vercel.com/new` with **Root Directory** set to `frontend`.
-   - Set Environment Variables in Vercel:
-     - `VITE_API_BASE_URL`: `https://<your-render-service>.onrender.com/api/v1`
-     - *(Optional)* `VITE_MAP_LIGHT_STYLE_URL` & `VITE_MAP_DARK_STYLE_URL`
-   - [`frontend/vercel.json`](frontend/vercel.json) configures SPA rewrites, security headers, and a MapLibre/OpenFreeMap/Open-Meteo-compatible Content Security Policy.
-   - After updating `VITE_API_BASE_URL` on Vercel and redeploying, confirm `GET https://<your-render-service>.onrender.com/api/v1/health/` returns `200 OK` and verify the live app at [`https://weather-aware-truck-routing-fronten-amber.vercel.app/`](https://weather-aware-truck-routing-fronten-amber.vercel.app/).
+2. **Point Vercel Frontend to Render:**
+   - Update `VITE_API_BASE_URL` in Vercel to `https://<your-render-service>.onrender.com/api/v1` and redeploy.
 
 ---
 
